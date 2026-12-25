@@ -175,9 +175,17 @@ jobs:
             echo "No APK produced" >&2
             exit 1
           fi
-          VERSION_TAG="arm64"
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION_TAG="${GITHUB_REF_NAME}-arm64"
+          else
+            RAW_VER="$(sed -n 's/.*<ApplicationDisplayVersion>\([^<]*\)<\/ApplicationDisplayVersion>.*/\1/p' src/CarPulse.App/CarPulse.App.csproj | head -n 1 | tr -d '[:space:]')"
+            if [ -z "$RAW_VER" ]; then
+              echo "Could not read ApplicationDisplayVersion from CarPulse.App.csproj" >&2
+              exit 1
+            fi
+            # Format 3.3.0 -> v3.3 while preserving non-zero patch versions (e.g. 3.3.1 -> v3.3.1)
+            SHORT_VER="${RAW_VER%.0}"
+            VERSION_TAG="v${SHORT_VER#v}-arm64"
           fi
           APK_OUT="artifacts/CarPulse-${VERSION_TAG}.apk"
           cp "$APK_SOURCE" "$APK_OUT"
@@ -226,16 +234,33 @@ jobs:
           git tag -f latest "$GITHUB_SHA"
           git push origin refs/tags/latest --force
 
+      - name: Prepare latest release notes and clean old assets
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK_FILE="$(basename "$(find artifacts -maxdepth 1 -name 'CarPulse-*.apk' -type f | head -n 1)")"
+          echo "APK_FILE=$APK_FILE" >> "$GITHUB_ENV"
+          if gh release view latest >/dev/null 2>&1; then
+            while IFS= read -r asset; do
+              if [[ "$asset" == CarPulse-*.apk || "$asset" == CarPulse-*.apk.sha256 ]]; then
+                gh release delete-asset latest "$asset" --yes || true
+              fi
+            done < <(gh release view latest --json assets --jq '.assets[].name')
+          fi
+
       - name: Update latest release assets
         if: "!startsWith(github.ref, 'refs/tags/v')"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Latest Build
+          name: Latest Build (${{ env.APK_FILE }})
           body: |
             Automated Android Release build (`arm64-v8a`) from `${{ github.ref_name }}` @ `${{ github.sha }}`.
 
-            Download `CarPulse-arm64.apk` below to install, and verify integrity with `CarPulse-arm64.apk.sha256`.
+            Download `${{ env.APK_FILE }}` below to install, and verify integrity with `${{ env.APK_FILE }}.sha256`.
           files: artifacts/*
           make_latest: "true"
 

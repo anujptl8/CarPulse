@@ -8,6 +8,7 @@ namespace CarPulse.App.Views;
 public partial class DashboardPage : ContentPage
 {
     private readonly AppStateService _state;
+    private readonly AppUpdateCoordinator _updater;
     private DashboardPeriod _period = DashboardPeriod.AllTime;
     private bool _animatedOnce;
     private bool _subscribed;
@@ -16,10 +17,11 @@ public partial class DashboardPage : ContentPage
     private readonly SimpleLineChartDrawable _priceDrawable = new() { LineColor = Color.FromArgb("#38BDF8"), ValueFormat = "0.#" };
     private readonly MonthlySpendBarDrawable _spendDrawable = new() { FuelColor = Color.FromArgb("#00D4B6") };
 
-    public DashboardPage(AppStateService state)
+    public DashboardPage(AppStateService state, AppUpdateCoordinator updater)
     {
         InitializeComponent();
         _state = state;
+        _updater = updater;
         EffChartView.Drawable = _effDrawable;
         PriceChartView.Drawable = _priceDrawable;
         SpendChartView.Drawable = _spendDrawable;
@@ -44,6 +46,17 @@ public partial class DashboardPage : ContentPage
             RootStack.Opacity = 1;
             await MotionHelper.AnimateEntranceAsync(RootStack);
         }
+        _ = CheckForAppUpdateAsync();
+    }
+
+    private async Task CheckForAppUpdateAsync()
+    {
+        try
+        {
+            await Task.Delay(600);
+            await _updater.MaybeShowPopupAsync(this);
+        }
+        catch { }
     }
 
     protected override void OnDisappearing()

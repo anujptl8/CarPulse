@@ -1,0 +1,425 @@
+using CarPulse.App.Data;
+using CarPulse.Core.Services;
+
+namespace CarPulse.App.Services;
+
+public enum UpdateDownloadPhase
+{
+    Idle = 0,
+    Downloading = 1,
+    Verifying = 2,
+    ReadyToInstall = 3,
+    Failed = 4
+}
+
+public sealed class AppUpdateCoordinator
+{
+    private static readonly HttpClient CheckHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly HttpClient DownloadHttp = new() { Timeout = TimeSpan.FromMinutes(10) };
+
+    private readonly SettingsStore _settingsStore;
+    private readonly AppStateService _state;
+    private readonly SemaphoreSlim _checkLock = new(1, 1);
+
+    private CancellationTokenSource? _downloadCts;
+    private bool _popupHandledThisSession;
+
+    public AvailableUpdate? AvailableUpdate { get; private set; }
+    public UpdateDownloadPhase DownloadPhase { get; private set; } = UpdateDownloadPhase.Idle;
+    public double DownloadProgress { get; private set; }
+    public string StatusMessage { get; private set; } = string.Empty;
+    public string DownloadedApkPath { get; private set; } = string.Empty;
+
+    public event Action? UpdateStateChanged;
+
+    private string UpdatesDirectory => Path.Combine(FileSystem.CacheDirectory, "updates");
+
+    static AppUpdateCoordinator()
+    {
+        CheckHttp.DefaultRequestHeaders.UserAgent.ParseAdd("CarPulse-App");
+        DownloadHttp.DefaultRequestHeaders.UserAgent.ParseAdd("CarPulse-App");
+    }
+
+    public AppUpdateCoordinator(SettingsStore settingsStore, AppStateService state)
+    {
+        _settingsStore = settingsStore;
+        _state = state;
+        LoadCachedState();
+    }
+
+    private void LoadCachedState()
+    {
+        var currentVer = AppInfo.Current.VersionString;
+        var cached = AppUpdateChecker.DeserializeUpdate(_settingsStore.LoadUpdateCachedJson());
+        if (cached != null && AppUpdateChecker.IsNewerVersion(currentVer, cached.LatestVersion))
+        {
+            cached.CurrentVersion = currentVer;
+            AvailableUpdate = cached;
+        }
+        else if (cached != null)
+        {
+            _settingsStore.SaveUpdateCachedJson(string.Empty);
+            CleanupDownloadedFiles();
+        }
+
+        var (savedPath, savedVer) = _settingsStore.LoadDownloadedUpdate();
+        if (AvailableUpdate != null &&
+            !string.IsNullOrWhiteSpace(savedPath) &&
+            File.Exists(savedPath) &&
+            string.Equals(savedVer, AvailableUpdate.LatestVersion, StringComparison.OrdinalIgnoreCase))
+        {
+            DownloadedApkPath = savedPath;
+            DownloadPhase = UpdateDownloadPhase.ReadyToInstall;
+            DownloadProgress = 1.0;
+            StatusMessage = $"v{AvailableUpdate.LatestVersion} downloaded and ready to install.";
+        }
+        else if (!string.IsNullOrWhiteSpace(savedPath))
+        {
+            _settingsStore.SaveDownloadedUpdate(string.Empty, string.Empty);
+            CleanupDownloadedFiles();
+        }
+    }
+
+    public async Task<AvailableUpdate?> CheckDailyAsync(bool force = false)
+    {
+        if (!await _checkLock.WaitAsync(0)) return AvailableUpdate;
+        try
+        {
+            var currentVer = AppInfo.Current.VersionString;
+            if (AvailableUpdate != null && !AppUpdateChecker.IsNewerVersion(currentVer, AvailableUpdate.LatestVersion))
+            {
+                AvailableUpdate = null;
+                _settingsStore.SaveUpdateCachedJson(string.Empty);
+                CleanupDownloadedFiles();
+                ResetDownloadState();
+                RaiseStateChanged();
+            }
+
+            if (!_state.Settings.EnableOnlineLookups || !_state.Online.IsConnected)
+                return AvailableUpdate;
+
+            var lastChecked = _settingsStore.LoadUpdateLastCheckUtc();
+            if (!force && !AppUpdateChecker.ShouldCheckNow(lastChecked, DateTime.UtcNow))
+                return AvailableUpdate;
+
+            using var resp = await CheckHttp.GetAsync(AppUpdateChecker.ReleasesApiUrl);
+            if (!resp.IsSuccessStatusCode)
+                return AvailableUpdate;
+
+            var json = await resp.Content.ReadAsStringAsync();
+            var nowUtc = DateTime.UtcNow;
+            var latest = AppUpdateChecker.FindLatestUpdateFromReleasesJson(json, currentVer, nowUtc);
+            _settingsStore.SaveUpdateLastCheckUtc(nowUtc);
+
+            if (latest != null)
+            {
+                var versionChanged = AvailableUpdate == null ||
+                                     !string.Equals(AvailableUpdate.LatestVersion, latest.LatestVersion, StringComparison.OrdinalIgnoreCase);
+                AvailableUpdate = latest;
+                _settingsStore.SaveUpdateCachedJson(AppUpdateChecker.SerializeUpdate(latest));
+                if (versionChanged && !string.Equals(_settingsStore.LoadDownloadedUpdate().Version, latest.LatestVersion, StringComparison.OrdinalIgnoreCase))
+                {
+                    CleanupDownloadedFiles();
+                    ResetDownloadState();
+                }
+            }
+            else
+            {
+                AvailableUpdate = null;
+                _settingsStore.SaveUpdateCachedJson(string.Empty);
+                CleanupDownloadedFiles();
+                ResetDownloadState();
+            }
+
+            RaiseStateChanged();
+            return AvailableUpdate;
+        }
+        catch
+        {
+            // Keep cached update state silently if offline or rate-limited.
+            return AvailableUpdate;
+        }
+        finally
+        {
+            _checkLock.Release();
+        }
+    }
+
+    public async Task MaybeShowPopupAsync(Page hostPage)
+    {
+        if (_popupHandledThisSession || App.IsLocked) return;
+
+        var update = await CheckDailyAsync();
+        if (_popupHandledThisSession || App.IsLocked) return;
+
+        var currentVer = AppInfo.Current.VersionString;
+        if (!AppUpdateChecker.ShouldShowPopup(update, _settingsStore.LoadUpdatePopupPostponed(), currentVer))
+            return;
+
+        _popupHandledThisSession = true;
+        var doUpdate = await hostPage.DisplayAlertAsync(
+            "Update Available",
+            $"An update is available.\n\nCurrent version: v{currentVer}\nNew version: v{update!.LatestVersion}",
+            "Update",
+            "Postpone");
+
+        if (doUpdate)
+        {
+            if (Shell.Current != null)
+                await Shell.Current.GoToAsync($"{nameof(Views.SettingsPage)}?startUpdate=1");
+        }
+        else
+        {
+            _settingsStore.SaveUpdatePopupPostponed(true);
+        }
+    }
+
+    public void CancelDownload()
+    {
+        try { _downloadCts?.Cancel(); } catch { }
+    }
+
+    public async Task StartDownloadAndPromptAsync(Page hostPage)
+    {
+        var update = AvailableUpdate;
+        if (update == null) return;
+
+        if (DownloadPhase == UpdateDownloadPhase.ReadyToInstall &&
+            !string.IsNullOrWhiteSpace(DownloadedApkPath) &&
+            File.Exists(DownloadedApkPath))
+        {
+            await PromptAndInstallAsync(hostPage, DownloadedApkPath, update.LatestVersion);
+            return;
+        }
+
+        if (DownloadPhase is UpdateDownloadPhase.Downloading or UpdateDownloadPhase.Verifying)
+            return;
+
+        if (!AppUpdateChecker.IsTrustedDownloadUrl(update.DownloadUrl))
+        {
+            SetFailure("Download URL is not trusted.");
+            return;
+        }
+
+        if (!_state.Online.IsConnected)
+        {
+            await hostPage.DisplayAlertAsync("Offline", "Connect to the internet to download the update.", "OK");
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _downloadCts = cts;
+        var destPath = string.Empty;
+
+        try
+        {
+            Directory.CreateDirectory(UpdatesDirectory);
+            CleanupDownloadedFiles();
+            destPath = Path.Combine(UpdatesDirectory, AppUpdateChecker.SanitizeAssetFileName(update.AssetName));
+
+            DownloadPhase = UpdateDownloadPhase.Downloading;
+            DownloadProgress = 0;
+            StatusMessage = "Starting download...";
+            RaiseStateChanged();
+
+            using var resp = await DownloadHttp.GetAsync(update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            resp.EnsureSuccessStatusCode();
+            if (resp.RequestMessage?.RequestUri != null &&
+                !AppUpdateChecker.IsTrustedDownloadUrl(resp.RequestMessage.RequestUri.ToString()))
+                throw new InvalidDataException("Download redirected to an untrusted host.");
+
+            var totalBytes = resp.Content.Headers.ContentLength ?? update.AssetSizeBytes;
+            await using (var remote = await resp.Content.ReadAsStreamAsync(cts.Token))
+            await using (var local = File.Create(destPath))
+            {
+                var buffer = new byte[65536];
+                long readTotal = 0;
+                var lastUiUpdate = Environment.TickCount64;
+
+                while (true)
+                {
+                    var read = await remote.ReadAsync(buffer, cts.Token);
+                    if (read == 0) break;
+                    await local.WriteAsync(buffer.AsMemory(0, read), cts.Token);
+                    readTotal += read;
+
+                    var nowTick = Environment.TickCount64;
+                    if (nowTick - lastUiUpdate >= 100 || (totalBytes > 0 && readTotal == totalBytes))
+                    {
+                        lastUiUpdate = nowTick;
+                        DownloadProgress = totalBytes > 0 ? Math.Clamp((double)readTotal / totalBytes, 0, 1) : 0;
+                        StatusMessage = totalBytes > 0
+                            ? $"Downloading… {DownloadProgress * 100:0}% ({FormatMb(readTotal)} / {FormatMb(totalBytes)} MB)"
+                            : $"Downloading… {FormatMb(readTotal)} MB";
+                        RaiseStateChanged();
+                    }
+                }
+            }
+
+            if (!IsValidApkHeader(destPath))
+                throw new InvalidDataException("Downloaded file is not a valid APK package.");
+
+            if (!string.IsNullOrWhiteSpace(update.Sha256Url) && AppUpdateChecker.IsTrustedDownloadUrl(update.Sha256Url))
+            {
+                DownloadPhase = UpdateDownloadPhase.Verifying;
+                DownloadProgress = 1;
+                StatusMessage = "Verifying download integrity…";
+                RaiseStateChanged();
+
+                var shaText = await CheckHttp.GetStringAsync(update.Sha256Url, cts.Token);
+                var expected = AppUpdateChecker.ParseExpectedSha256(shaText);
+                if (expected != null)
+                {
+                    var actual = AppUpdateChecker.ComputeFileSha256(destPath);
+                    if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Downloaded APK checksum did not match the release checksum.");
+                }
+            }
+
+            DownloadedApkPath = destPath;
+            _settingsStore.SaveDownloadedUpdate(destPath, update.LatestVersion);
+            DownloadPhase = UpdateDownloadPhase.ReadyToInstall;
+            DownloadProgress = 1;
+            StatusMessage = $"v{update.LatestVersion} ready to install.";
+            RaiseStateChanged();
+
+            await PromptAndInstallAsync(hostPage, destPath, update.LatestVersion);
+        }
+        catch (OperationCanceledException)
+        {
+            TryDeleteFile(destPath);
+            ResetDownloadState();
+            StatusMessage = "Download cancelled.";
+            RaiseStateChanged();
+        }
+        catch (Exception ex)
+        {
+            TryDeleteFile(destPath);
+            SetFailure($"In-app download failed: {ex.Message}");
+
+            var usePhoneDownloader = await hostPage.DisplayAlertAsync(
+                "Download Failed",
+                $"Could not finish downloading inside the app.\n\nUse your phone's downloader instead?",
+                "Use Phone Downloader",
+                "Cancel");
+
+            if (usePhoneDownloader)
+                FallbackToSystemDownloader(hostPage, update);
+        }
+        finally
+        {
+            if (ReferenceEquals(_downloadCts, cts))
+                _downloadCts = null;
+            cts.Dispose();
+        }
+    }
+
+    public void FallbackToSystemDownloader(Page hostPage, AvailableUpdate update)
+    {
+        var (enqueued, err) = Platforms.Android.ApkUpdaterService.EnqueueSystemDownload(
+            Platform.AppContext, update.DownloadUrl, update.AssetName, update.LatestVersion);
+
+        if (enqueued)
+        {
+            StatusMessage = "Downloading with phone downloader… Check your Downloads notification when done.";
+            RaiseStateChanged();
+        }
+        else
+        {
+            StatusMessage = $"System downloader unavailable: {err}";
+            RaiseStateChanged();
+            MainThread.BeginInvokeOnMainThread(async () =>
+            {
+                try { await Launcher.Default.OpenAsync(update.DownloadUrl); } catch { }
+            });
+        }
+    }
+
+    private static async Task PromptAndInstallAsync(Page hostPage, string apkPath, string latestVersion)
+    {
+        var install = await hostPage.DisplayAlertAsync(
+            "Download Complete",
+            $"Car Pulse v{latestVersion} has finished downloading.\n\nDo you want to update now?",
+            "Update Now",
+            "Later");
+
+        if (!install) return;
+
+        var (started, needsPerm, err) = Platforms.Android.ApkUpdaterService.LaunchApkInstaller(Platform.AppContext, apkPath);
+        if (needsPerm)
+        {
+            var openSettings = await hostPage.DisplayAlertAsync(
+                "Install Permission Needed",
+                err,
+                "Open Settings",
+                "Cancel");
+            if (openSettings)
+                Platforms.Android.ApkUpdaterService.OpenUnknownSourcesSettings(Platform.AppContext);
+        }
+        else if (!started)
+        {
+            await hostPage.DisplayAlertAsync("Install Failed", err, "OK");
+        }
+    }
+
+    private void SetFailure(string msg)
+    {
+        DownloadPhase = UpdateDownloadPhase.Failed;
+        DownloadProgress = 0;
+        StatusMessage = msg;
+        RaiseStateChanged();
+    }
+
+    private void ResetDownloadState()
+    {
+        DownloadPhase = UpdateDownloadPhase.Idle;
+        DownloadProgress = 0;
+        DownloadedApkPath = string.Empty;
+        StatusMessage = string.Empty;
+    }
+
+    private void CleanupDownloadedFiles()
+    {
+        try
+        {
+            if (Directory.Exists(UpdatesDirectory))
+            {
+                foreach (var f in Directory.GetFiles(UpdatesDirectory, "*.apk"))
+                    TryDeleteFile(f);
+            }
+        }
+        catch { }
+        _settingsStore.SaveDownloadedUpdate(string.Empty, string.Empty);
+        DownloadedApkPath = string.Empty;
+    }
+
+    private static void TryDeleteFile(string? path)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+                File.Delete(path);
+        }
+        catch { }
+    }
+
+    private static bool IsValidApkHeader(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length < 4) return false;
+            Span<byte> magic = stackalloc byte[4];
+            using var fs = File.OpenRead(path);
+            return fs.Read(magic) == 4 && magic[0] == 0x50 && magic[1] == 0x4B && magic[2] == 0x03 && magic[3] == 0x04;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string FormatMb(long bytes) => $"{bytes / (1024.0 * 1024.0):0.0}";
+
+    private void RaiseStateChanged() => MainThread.BeginInvokeOnMainThread(() => UpdateStateChanged?.Invoke());
+}

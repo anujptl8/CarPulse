@@ -28,6 +28,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<OnlineInfoService>();
         builder.Services.AddSingleton<AttachmentStore>();
         builder.Services.AddSingleton<AppStateService>();
+        builder.Services.AddSingleton<AppUpdateCoordinator>();
 
         // Pages (Shell resolves via DI)
         builder.Services.AddTransient<DashboardPage>();

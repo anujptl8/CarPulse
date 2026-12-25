@@ -22,6 +22,11 @@ public sealed class SettingsStore
     internal const string KeyNotifications = "cp_notifications_enabled";
     internal const string KeyAutoBackup = "cp_auto_backup";
     internal const string KeyLastAutoBackup = "cp_last_auto_backup";
+    internal const string KeyUpdateLastCheckUtc = "cp_update_last_check_utc";
+    internal const string KeyUpdatePopupPostponed = "cp_update_popup_postponed";
+    internal const string KeyUpdateCachedJson = "cp_update_cached_json";
+    internal const string KeyUpdateDownloadedPath = "cp_update_downloaded_path";
+    internal const string KeyUpdateDownloadedVersion = "cp_update_downloaded_version";
 
     public AppSettings Load() => new()
     {
@@ -69,4 +74,35 @@ public sealed class SettingsStore
 
     public void SaveLastAutoBackup(string text) =>
         Preferences.Default.Set(KeyLastAutoBackup, text ?? string.Empty);
+
+    public DateTime? LoadUpdateLastCheckUtc()
+    {
+        var ticks = Preferences.Default.Get(KeyUpdateLastCheckUtc, 0L);
+        return ticks > 0 ? new DateTime(ticks, DateTimeKind.Utc) : null;
+    }
+
+    public void SaveUpdateLastCheckUtc(DateTime utc) =>
+        Preferences.Default.Set(KeyUpdateLastCheckUtc, utc.ToUniversalTime().Ticks);
+
+    public bool LoadUpdatePopupPostponed() =>
+        Preferences.Default.Get(KeyUpdatePopupPostponed, false);
+
+    public void SaveUpdatePopupPostponed(bool postponed) =>
+        Preferences.Default.Set(KeyUpdatePopupPostponed, postponed);
+
+    public string LoadUpdateCachedJson() =>
+        Preferences.Default.Get(KeyUpdateCachedJson, string.Empty);
+
+    public void SaveUpdateCachedJson(string json) =>
+        Preferences.Default.Set(KeyUpdateCachedJson, json ?? string.Empty);
+
+    public (string Path, string Version) LoadDownloadedUpdate() => (
+        Preferences.Default.Get(KeyUpdateDownloadedPath, string.Empty),
+        Preferences.Default.Get(KeyUpdateDownloadedVersion, string.Empty));
+
+    public void SaveDownloadedUpdate(string path, string version)
+    {
+        Preferences.Default.Set(KeyUpdateDownloadedPath, path ?? string.Empty);
+        Preferences.Default.Set(KeyUpdateDownloadedVersion, version ?? string.Empty);
+    }
 }

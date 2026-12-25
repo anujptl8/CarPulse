@@ -6,21 +6,118 @@ using CarPulse.Core.Services;
 
 namespace CarPulse.App.Views;
 
+[QueryProperty(nameof(StartUpdate), "startUpdate")]
 public partial class SettingsPage : ContentPage
 {
     private readonly AppStateService _state;
+    private readonly AppUpdateCoordinator _updater;
     private bool _loadingPrefs;
+    private bool _updateSubscribed;
 
-    public SettingsPage(AppStateService state)
+    public string StartUpdate { get; set; } = string.Empty;
+
+    public SettingsPage(AppStateService state, AppUpdateCoordinator updater)
     {
         InitializeComponent();
         _state = state;
+        _updater = updater;
     }
 
-    protected override void OnAppearing()
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (!_updateSubscribed)
+        {
+            _updateSubscribed = true;
+            _updater.UpdateStateChanged += RefreshUpdateCard;
+        }
         LoadPrefs();
+        RefreshUpdateCard();
+
+        if (StartUpdate == "1")
+        {
+            StartUpdate = string.Empty;
+            await _updater.StartDownloadAndPromptAsync(this);
+        }
+        else
+        {
+            _ = _updater.CheckDailyAsync();
+        }
+    }
+
+    protected override void OnDisappearing()
+    {
+        if (_updateSubscribed)
+        {
+            _updateSubscribed = false;
+            _updater.UpdateStateChanged -= RefreshUpdateCard;
+        }
+        base.OnDisappearing();
+    }
+
+    private void RefreshUpdateCard()
+    {
+        var update = _updater.AvailableUpdate;
+        var currentVer = AppInfo.Current.VersionString;
+        if (update == null || !AppUpdateChecker.IsNewerVersion(currentVer, update.LatestVersion))
+        {
+            UpdateCard.IsVisible = false;
+            return;
+        }
+
+        UpdateCard.IsVisible = true;
+        UpdateVersionBadge.Text = $"v{currentVer} → v{update.LatestVersion}";
+
+        switch (_updater.DownloadPhase)
+        {
+            case UpdateDownloadPhase.Downloading:
+                UpdateStatusLabel.Text = string.IsNullOrWhiteSpace(_updater.StatusMessage) ? "Downloading update…" : _updater.StatusMessage;
+                UpdateProgressBar.IsVisible = true;
+                UpdateProgressBar.Progress = _updater.DownloadProgress;
+                UpdateActionBtn.Text = "Cancel";
+                UpdateActionBtn.IsEnabled = true;
+                break;
+            case UpdateDownloadPhase.Verifying:
+                UpdateStatusLabel.Text = string.IsNullOrWhiteSpace(_updater.StatusMessage) ? "Verifying checksum…" : _updater.StatusMessage;
+                UpdateProgressBar.IsVisible = true;
+                UpdateProgressBar.Progress = 1;
+                UpdateActionBtn.Text = "Verifying";
+                UpdateActionBtn.IsEnabled = false;
+                break;
+            case UpdateDownloadPhase.ReadyToInstall:
+                UpdateStatusLabel.Text = string.IsNullOrWhiteSpace(_updater.StatusMessage)
+                    ? $"v{update.LatestVersion} ready to install."
+                    : _updater.StatusMessage;
+                UpdateProgressBar.IsVisible = false;
+                UpdateActionBtn.Text = "Install Now";
+                UpdateActionBtn.IsEnabled = true;
+                break;
+            case UpdateDownloadPhase.Failed:
+                UpdateStatusLabel.Text = string.IsNullOrWhiteSpace(_updater.StatusMessage)
+                    ? "Download failed. Tap to retry."
+                    : _updater.StatusMessage;
+                UpdateProgressBar.IsVisible = false;
+                UpdateActionBtn.Text = "Retry";
+                UpdateActionBtn.IsEnabled = true;
+                break;
+            default:
+                var sizeText = update.AssetSizeBytes > 0 ? $" · {update.AssetSizeBytes / (1024.0 * 1024.0):0.0} MB" : string.Empty;
+                UpdateStatusLabel.Text = $"Current v{currentVer} · Latest v{update.LatestVersion}{sizeText}";
+                UpdateProgressBar.IsVisible = false;
+                UpdateActionBtn.Text = "Update Now";
+                UpdateActionBtn.IsEnabled = true;
+                break;
+        }
+    }
+
+    private async void OnUpdateNowClicked(object? sender, EventArgs e)
+    {
+        if (_updater.DownloadPhase == UpdateDownloadPhase.Downloading)
+        {
+            _updater.CancelDownload();
+            return;
+        }
+        await _updater.StartDownloadAndPromptAsync(this);
     }
 
     private void LoadPrefs()

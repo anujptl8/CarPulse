@@ -7,6 +7,26 @@
     <ScrollView>
         <VerticalStackLayout Padding="14,10,14,28" Spacing="12">
 
+            <!-- Update Available Card (shown only when app lags behind GitHub latest release) -->
+            <Border x:Name="UpdateCard" IsVisible="False" StrokeShape="RoundRectangle 18" StrokeThickness="1" Stroke="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" Padding="14,12"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource PrimarySoftLight}, Dark={StaticResource PrimarySoftDark}}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                            <FlexLayout Wrap="Wrap" AlignItems="Center">
+                                <Label Text="Update available" FontFamily="OpenSansSemibold" FontSize="15" Margin="0,0,8,0" TextColor="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark=White}" />
+                                <Border BackgroundColor="{AppThemeBinding Light=#220D9488, Dark=#3000D4B6}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="7,2">
+                                    <Label x:Name="UpdateVersionBadge" Text="" FontSize="11" FontFamily="OpenSansSemibold" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+                                </Border>
+                            </FlexLayout>
+                            <Label x:Name="UpdateStatusLabel" Text="" FontSize="12" TextColor="{AppThemeBinding Light={StaticResource TextSecondaryLight}, Dark=#CBD5E1}" />
+                        </VerticalStackLayout>
+                        <Button x:Name="UpdateActionBtn" Grid.Column="1" Text="Update Now" FontSize="12" Padding="12,6" MinimumHeightRequest="36" CornerRadius="10" VerticalOptions="Center" Clicked="OnUpdateNowClicked" />
+                    </Grid>
+                    <ProgressBar x:Name="UpdateProgressBar" IsVisible="False" Progress="0" ProgressColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+                </VerticalStackLayout>
+            </Border>
+
             <!-- Main preferences -->
             <Label Text="Main preferences" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,0,0,-4" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
             <Border Style="{StaticResource Card}">
