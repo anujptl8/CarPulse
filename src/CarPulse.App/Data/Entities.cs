@@ -214,6 +214,11 @@ public sealed class ReminderRow
     public DateTime? LastCompletedDateUtc { get; set; }
     public bool IsRecurring { get; set; }
     public bool IsEnabled { get; set; }
+    public bool IsCompleted { get; set; }
+    public int SnoozeCount { get; set; }
+    public double? EstimatedCost { get; set; }
+    public double? AlertLeadKm { get; set; }
+    public int? AlertLeadDays { get; set; }
     public string Notes { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; }
 
@@ -225,7 +230,9 @@ public sealed class ReminderRow
         NextDueDateUtc = VehicleRow.AsUtc(NextDueDateUtc),
         LastCompletedOdometerKm = LastCompletedOdometerKm,
         LastCompletedDateUtc = VehicleRow.AsUtc(LastCompletedDateUtc),
-        IsRecurring = IsRecurring, IsEnabled = IsEnabled, Notes = Notes,
+        IsRecurring = IsRecurring, IsEnabled = IsEnabled, IsCompleted = IsCompleted,
+        SnoozeCount = SnoozeCount, EstimatedCost = EstimatedCost,
+        AlertLeadKm = AlertLeadKm, AlertLeadDays = AlertLeadDays, Notes = Notes,
         CreatedAtUtc = VehicleRow.AsUtc(CreatedAtUtc)
     };
 
@@ -235,7 +242,9 @@ public sealed class ReminderRow
         IntervalKm = r.IntervalKm, IntervalMonths = r.IntervalMonths,
         NextDueOdometerKm = r.NextDueOdometerKm, NextDueDateUtc = r.NextDueDateUtc,
         LastCompletedOdometerKm = r.LastCompletedOdometerKm, LastCompletedDateUtc = r.LastCompletedDateUtc,
-        IsRecurring = r.IsRecurring, IsEnabled = r.IsEnabled, Notes = r.Notes,
+        IsRecurring = r.IsRecurring, IsEnabled = r.IsEnabled, IsCompleted = r.IsCompleted,
+        SnoozeCount = r.SnoozeCount, EstimatedCost = r.EstimatedCost,
+        AlertLeadKm = r.AlertLeadKm, AlertLeadDays = r.AlertLeadDays, Notes = r.Notes,
         CreatedAtUtc = r.CreatedAtUtc
     };
 }

@@ -32,7 +32,8 @@ public static class HtmlReportService
             nowUtc,
             settings.DistanceUnit,
             settings.ReminderDueSoonKm,
-            settings.ReminderDueSoonDays);
+            settings.ReminderDueSoonDays,
+            summary.AvgDailyKm);
 
         var sb = new StringBuilder();
         sb.AppendLine("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">");

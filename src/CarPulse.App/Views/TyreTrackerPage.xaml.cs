@@ -127,7 +127,16 @@ public partial class TyreTrackerPage : ContentPage
             col.Add(new Label { Text = string.Join(" · ", parts), FontSize = 11.5, TextColor = Color.FromArgb("#94A3B8") });
             grid.Add(col, 0, 0);
 
-            var delBtn = new Button { Text = "Delete", FontSize = 11, Padding = new Thickness(10, 2), MinimumHeightRequest = 30, BackgroundColor = Color.FromArgb("#334155"), TextColor = Colors.White, VerticalOptions = LayoutOptions.Center };
+            var delBtn = new Button
+            {
+                Text = "Delete",
+                FontSize = 11,
+                Padding = new Thickness(10, 2),
+                MinimumHeightRequest = 32,
+                BackgroundColor = Color.FromArgb("#E11D48"),
+                TextColor = Colors.White,
+                VerticalOptions = LayoutOptions.Center
+            };
             delBtn.Clicked += async (_, _) =>
             {
                 var ok = await DisplayAlertAsync("Delete Tyre Log", $"Delete {l.ActionType} entry?", "Delete", "Cancel");

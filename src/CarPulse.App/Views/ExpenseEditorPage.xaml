@@ -16,12 +16,9 @@
                         <Button x:Name="BtnPart" Grid.Column="1" Text="Part" FontSize="12" MinimumHeightRequest="38" Clicked="OnGroupClicked" CommandParameter="1" />
                         <Button x:Name="BtnOther" Grid.Column="2" Text="Other" FontSize="12" MinimumHeightRequest="38" Clicked="OnGroupClicked" CommandParameter="2" />
                     </Grid>
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Border Style="{StaticResource InputBox}">
-                            <Picker x:Name="CategoryPicker" Title="Choose category" />
-                        </Border>
-                        <Button Grid.Column="1" Text="+ New" Style="{StaticResource SecondaryButton}" Padding="10,6" Clicked="OnAddCategoryClicked" />
-                    </Grid>
+                    <Border Style="{StaticResource InputBox}">
+                        <Picker x:Name="CategoryPicker" Title="Choose category" />
+                    </Border>
                     <VerticalStackLayout Spacing="4">
                         <Label Text="Title / What was done" Style="{StaticResource MutedLabel}" />
                         <Border Style="{StaticResource InputBox}">

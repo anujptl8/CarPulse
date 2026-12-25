@@ -171,16 +171,20 @@ public partial class TimelinePage : ContentPage
 
     private void UpdateFilterButtons()
     {
-        var activeBg = Color.FromArgb("#0D9488");
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        var idleBg = isDark ? Color.FromArgb("#19253D") : Color.FromArgb("#E2E8F0");
-        var idleFg = isDark ? Color.FromArgb("#CBD5E1") : Color.FromArgb("#0F172A");
+        var activeBg = isDark ? Color.FromArgb("#00D4B6") : Color.FromArgb("#0F766E");
+        var activeFg = isDark ? Color.FromArgb("#041E1D") : Colors.White;
+        var idleBg = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4");
+        var idleBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
+        var idleFg = isDark ? Color.FromArgb("#F1F5F9") : Color.FromArgb("#0B1324");
 
         foreach (var (btn, key) in new[] { (BtnAll, "All"), (BtnFuel, "Fuel"), (BtnService, "Service"), (BtnPart, "Part"), (BtnOther, "Other") })
         {
             var sel = _filter == key;
             btn.BackgroundColor = sel ? activeBg : idleBg;
-            btn.TextColor = sel ? Colors.White : idleFg;
+            btn.TextColor = sel ? activeFg : idleFg;
+            btn.BorderColor = sel ? activeBg : idleBorder;
+            btn.BorderWidth = 1;
         }
     }
 

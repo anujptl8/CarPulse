@@ -9,9 +9,9 @@
     <Grid>
         <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="14,10,14,0" RowSpacing="8">
 
-            <!-- Summary + Filter toggle + Add Header -->
+            <!-- Summary + Filter Icon -->
             <Border Style="{StaticResource Card}" Padding="12">
-                <Grid ColumnDefinitions="*,*,*,Auto,Auto" ColumnSpacing="6">
+                <Grid ColumnDefinitions="*,*,*,Auto" ColumnSpacing="8">
                     <VerticalStackLayout Spacing="1">
                         <Label Text="Avg" Style="{StaticResource MutedLabel}" />
                         <Label x:Name="AvgLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13" />
@@ -24,8 +24,20 @@
                         <Label Text="Spent" Style="{StaticResource MutedLabel}" />
                         <Label x:Name="TotalLabel" Text="₹0" FontFamily="OpenSansSemibold" FontSize="13" />
                     </VerticalStackLayout>
-                    <Button x:Name="FilterToggleBtn" Grid.Column="3" Text="Filter" Style="{StaticResource SecondaryButton}" FontSize="11" Padding="10,4" MinimumHeightRequest="36" Clicked="OnToggleFiltersClicked" />
-                    <Button Grid.Column="4" Text="+ Fuel" FontSize="11" Padding="10,4" MinimumHeightRequest="36" Clicked="OnAddClicked" />
+                    <ImageButton x:Name="FilterToggleBtn"
+                                 Grid.Column="3"
+                                 Source="icon_filter.png"
+                                 Aspect="AspectFit"
+                                 WidthRequest="40"
+                                 HeightRequest="40"
+                                 Padding="9"
+                                 CornerRadius="12"
+                                 BorderWidth="1"
+                                 BackgroundColor="{AppThemeBinding Light=#1E293B, Dark=#243B5A}"
+                                 BorderColor="{AppThemeBinding Light=#475569, Dark=#5A7CA6}"
+                                 VerticalOptions="Center"
+                                 SemanticProperties.Description="Filter fuel log"
+                                 Clicked="OnToggleFiltersClicked" />
                 </Grid>
             </Border>
 

@@ -115,12 +115,12 @@ public sealed class PeriodToggleBar : ContentView
     private void ApplyVisualColors()
     {
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        _container.BackgroundColor = isDark ? Color.FromArgb("#101829") : Color.FromArgb("#E8EEF7");
-        _container.Stroke = isDark ? Color.FromArgb("#22324C") : Color.FromArgb("#D4DFEE");
-        var activeBg = isDark ? Color.FromArgb("#00C2A8") : Color.FromArgb("#0D9488");
+        _container.BackgroundColor = isDark ? Color.FromArgb("#101829") : Color.FromArgb("#DCE6F4");
+        _container.Stroke = isDark ? Color.FromArgb("#3D5578") : Color.FromArgb("#94A3B8");
+        var activeBg = isDark ? Color.FromArgb("#00D4B6") : Color.FromArgb("#0F766E");
         var activeFg = isDark ? Color.FromArgb("#041E1D") : Colors.White;
-        var idleBg = Colors.Transparent;
-        var idleFg = isDark ? Color.FromArgb("#94A3B8") : Color.FromArgb("#475569");
+        var idleBg = isDark ? Color.FromArgb("#1A2840") : Color.FromArgb("#EEF3FA");
+        var idleFg = isDark ? Color.FromArgb("#E2E8F0") : Color.FromArgb("#1E293B");
 
         for (int i = 0; i < Items.Length; i++)
         {

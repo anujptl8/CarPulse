@@ -51,14 +51,6 @@
                 </VerticalStackLayout>
             </Border>
 
-            <!-- Quick Distance Chips (Trip Cost mode) -->
-            <HorizontalStackLayout x:Name="QuickDistStack" Spacing="8">
-                <Button Text="50" Style="{StaticResource SecondaryButton}" Padding="14,6" MinimumHeightRequest="34" Clicked="OnQuickPresetClicked" CommandParameter="50" />
-                <Button Text="100" Style="{StaticResource SecondaryButton}" Padding="14,6" MinimumHeightRequest="34" Clicked="OnQuickPresetClicked" CommandParameter="100" />
-                <Button Text="250" Style="{StaticResource SecondaryButton}" Padding="14,6" MinimumHeightRequest="34" Clicked="OnQuickPresetClicked" CommandParameter="250" />
-                <Button Text="500" Style="{StaticResource SecondaryButton}" Padding="14,6" MinimumHeightRequest="34" Clicked="OnQuickPresetClicked" CommandParameter="500" />
-            </HorizontalStackLayout>
-
         </VerticalStackLayout>
     </ScrollView>
 

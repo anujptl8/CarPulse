@@ -235,7 +235,17 @@ public partial class DocumentVaultPage : ContentPage
             }
             if (d.ExpiryDateUtc.HasValue)
             {
-                var remBtn = new Button { Text = "+ Reminder", FontSize = 12, MinimumHeightRequest = 34, Padding = new Thickness(12, 4), BackgroundColor = isDark ? Color.FromArgb("#172338") : Color.FromArgb("#E2E8F0"), TextColor = isDark ? Colors.White : Color.FromArgb("#0F172A") };
+                var remBtn = new Button
+                {
+                    Text = "+ Reminder",
+                    FontSize = 12,
+                    MinimumHeightRequest = 34,
+                    Padding = new Thickness(12, 4),
+                    BackgroundColor = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4"),
+                    BorderColor = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE"),
+                    BorderWidth = 1,
+                    TextColor = isDark ? Colors.White : Color.FromArgb("#0B1324")
+                };
                 remBtn.Clicked += async (_, _) =>
                 {
                     await _state.Database.SaveReminderAsync(new Reminder

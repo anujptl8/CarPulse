@@ -48,9 +48,13 @@ public sealed class QuickAddSheet : ContentPage
         var cancelBtn = new Button
         {
             Text = "Cancel",
-            BackgroundColor = Colors.Transparent,
-            TextColor = Color.FromArgb("#94A3B8"),
+            BackgroundColor = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4"),
+            BorderColor = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE"),
+            BorderWidth = 1,
+            TextColor = isDark ? Colors.White : Color.FromArgb("#0B1324"),
+            FontFamily = "OpenSansSemibold",
             FontSize = 14,
+            CornerRadius = 12,
             MinimumHeightRequest = 42
         };
         cancelBtn.Clicked += async (_, _) => await CloseAsync();

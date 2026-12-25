@@ -4,54 +4,165 @@
              x:Class="CarPulse.App.Views.RemindersPage"
              Title="Reminders">
 
-    <ScrollView>
-        <VerticalStackLayout Padding="14,10,14,28" Spacing="12">
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="14,10,14,96" Spacing="12">
 
-            <!-- Add Reminder Card -->
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Add Maintenance Reminder" Style="{StaticResource SectionTitle}" />
-                    <Border Style="{StaticResource InputBox}">
-                        <Entry x:Name="TitleEntry" Placeholder="e.g. Engine Oil Change, PUC, Insurance" />
-                    </Border>
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                        <VerticalStackLayout Spacing="4">
-                            <Label x:Name="IntKmLabel" Text="Every (km)" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Entry x:Name="IntKmEntry" Keyboard="Numeric" Placeholder="e.g. 10000" />
+                <!-- Maintenance Health Overview -->
+                <Border StrokeThickness="1" Stroke="#2AFFFFFF" StrokeShape="RoundRectangle 18" Padding="14"
+                        Background="{AppThemeBinding Light={StaticResource HeroGradientLight}, Dark={StaticResource HeroGradientDark}}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="1">
+                                <Label Text="MAINTENANCE HEALTH" FontSize="11" FontFamily="OpenSansSemibold" TextColor="#B3FFFFFF" />
+                                <Label x:Name="PaceLabel" Text="Driving pace: —" FontSize="12" TextColor="White" />
+                            </VerticalStackLayout>
+                            <Border Grid.Column="1" BackgroundColor="#28FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="8,4" VerticalOptions="Center">
+                                <Label x:Name="CurrentOdoLabel" Text="Odo —" FontSize="11.5" FontFamily="OpenSansSemibold" TextColor="White" />
                             </Border>
-                        </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label Text="Every (months)" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Entry x:Name="IntMonthsEntry" Keyboard="Numeric" Placeholder="e.g. 12" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                            <Border BackgroundColor="#22FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="6,6">
+                                <VerticalStackLayout HorizontalOptions="Center">
+                                    <Label x:Name="OverdueCountLabel" Text="0" FontFamily="OpenSansSemibold" FontSize="18" TextColor="#FDA4AF" HorizontalTextAlignment="Center" />
+                                    <Label Text="Overdue" FontSize="10" TextColor="#E2E8F0" HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
                             </Border>
-                        </VerticalStackLayout>
-                    </Grid>
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Recurring reminder" VerticalOptions="Center" />
-                        <Switch x:Name="RecurringSwitch" Grid.Column="1" IsToggled="True" />
-                    </Grid>
-                    <Button Text="+ Add Reminder" Clicked="OnAddClicked" />
-                </VerticalStackLayout>
-            </Border>
-
-            <!-- 1-Tap Service Schedule Templates -->
-            <Border Style="{StaticResource Card}" BackgroundColor="{AppThemeBinding Light={StaticResource PrimarySoftLight}, Dark={StaticResource PrimarySoftDark}}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                    <VerticalStackLayout Spacing="2">
-                        <Label Text="Service Schedule Templates" FontFamily="OpenSansSemibold" FontSize="14" />
-                        <Label Text="1-tap starter plan (Oil, Filters, Alignment, Tyre Rotation, PUC, Insurance...)" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Border Grid.Column="1" BackgroundColor="#22FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="6,6">
+                                <VerticalStackLayout HorizontalOptions="Center">
+                                    <Label x:Name="DueSoonCountLabel" Text="0" FontFamily="OpenSansSemibold" FontSize="18" TextColor="#FCD34D" HorizontalTextAlignment="Center" />
+                                    <Label Text="Due soon" FontSize="10" TextColor="#E2E8F0" HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Column="2" BackgroundColor="#22FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="6,6">
+                                <VerticalStackLayout HorizontalOptions="Center">
+                                    <Label x:Name="OkCountLabel" Text="0" FontFamily="OpenSansSemibold" FontSize="18" TextColor="#6EE7B7" HorizontalTextAlignment="Center" />
+                                    <Label Text="Healthy" FontSize="10" TextColor="#E2E8F0" HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Column="3" BackgroundColor="#22FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="6,6">
+                                <VerticalStackLayout HorizontalOptions="Center">
+                                    <Label x:Name="EstCostLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="14" TextColor="White" HorizontalTextAlignment="Center" LineBreakMode="TailTruncation" />
+                                    <Label x:Name="EstCostCaption" Text="Est. due" FontSize="10" TextColor="#E2E8F0" HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </Grid>
                     </VerticalStackLayout>
-                    <Button Grid.Column="1" Text="Add Plan" Padding="12,6" MinimumHeightRequest="36" VerticalOptions="Center" Clicked="OnAddTemplatesClicked" />
+                </Border>
+
+                <!-- Quick Actions -->
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button x:Name="NewReminderBtn" Text="+ New Reminder" FontSize="13" MinimumHeightRequest="40" Clicked="OnOpenNewClicked" />
+                    <Button Grid.Column="1" Text="Starter Schedule" Style="{StaticResource SecondaryButton}" FontSize="13" MinimumHeightRequest="40" Clicked="OnAddTemplatesClicked" />
                 </Grid>
-            </Border>
 
-            <Label x:Name="CurrentOdoLabel" Text="" Style="{StaticResource MutedLabel}" />
+                <!-- Collapsible Add / Edit Form -->
+                <Border x:Name="EditorCard" Style="{StaticResource Card}" IsVisible="False"
+                        Stroke="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label x:Name="EditorTitleLabel" Text="New Reminder" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="Close" Style="{StaticResource SecondaryButton}" FontSize="11" Padding="10,4" MinimumHeightRequest="30" Clicked="OnCancelEditClicked" />
+                        </Grid>
 
-            <VerticalStackLayout x:Name="RemindersStack" Spacing="8" />
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Title" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="TitleEntry" Placeholder="e.g. Engine Oil Change, PUC, Insurance" />
+                            </Border>
+                        </VerticalStackLayout>
 
-        </VerticalStackLayout>
-    </ScrollView>
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Link Service Category (auto-matches logs)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Picker x:Name="CategoryPicker" Title="Optional category" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <Label Text="Repeat rule (triggers whichever comes first)" FontSize="11.5" FontFamily="OpenSansSemibold" TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label x:Name="IntKmLabel" Text="Every (km)" Style="{StaticResource MutedLabel}" />
+                                <Border Style="{StaticResource InputBox}">
+                                    <Entry x:Name="IntKmEntry" Keyboard="Numeric" Placeholder="e.g. 10000" TextChanged="OnEditorChanged" />
+                                </Border>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="Every (months)" Style="{StaticResource MutedLabel}" />
+                                <Border Style="{StaticResource InputBox}">
+                                    <Entry x:Name="IntMonthsEntry" Keyboard="Numeric" Placeholder="e.g. 12" TextChanged="OnEditorChanged" />
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <Label Text="Last done (baseline for next due target)" FontSize="11.5" FontFamily="OpenSansSemibold" TextColor="{AppThemeBinding Light={StaticResource TextSecondaryLight}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label x:Name="LastOdoLabel" Text="Last odo (km)" Style="{StaticResource MutedLabel}" />
+                                <Border Style="{StaticResource InputBox}">
+                                    <Entry x:Name="LastOdoEntry" Keyboard="Numeric" Placeholder="Current odo" TextChanged="OnEditorChanged" />
+                                </Border>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="Last date" Style="{StaticResource MutedLabel}" />
+                                <Border Style="{StaticResource InputBox}">
+                                    <DatePicker x:Name="LastDatePicker" DateSelected="OnEditorDateChanged" />
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <Label x:Name="NextDuePreviewLabel" Text="" FontSize="11.5" TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label x:Name="EstCostInputLabel" Text="Est. cost (₹, opt.)" Style="{StaticResource MutedLabel}" />
+                                <Border Style="{StaticResource InputBox}">
+                                    <Entry x:Name="EstCostEntry" Keyboard="Numeric" Placeholder="e.g. 3500" />
+                                </Border>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="Alert days early" Style="{StaticResource MutedLabel}" />
+                                <Border Style="{StaticResource InputBox}">
+                                    <Entry x:Name="LeadDaysEntry" Keyboard="Numeric" Placeholder="Default" />
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="NotesEntry" Placeholder="Optional notes (oil grade, part #, workshop)..." />
+                        </Border>
+
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Recurring reminder" VerticalOptions="Center" FontSize="13" />
+                            <Switch x:Name="RecurringSwitch" Grid.Column="1" IsToggled="True" />
+                        </Grid>
+                        <Grid x:Name="PausedRow" ColumnDefinitions="*,Auto" IsVisible="False">
+                            <Label Text="Pause reminder (mute alerts)" VerticalOptions="Center" FontSize="13" />
+                            <Switch x:Name="PausedSwitch" Grid.Column="1" IsToggled="False" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Button x:Name="SaveBtn" Text="Save Reminder" Clicked="OnSaveClicked" />
+                            <Button x:Name="DeleteEditBtn" Grid.Column="1" Text="Delete" Style="{StaticResource DangerButton}" Padding="14,0" IsVisible="False" Clicked="OnDeleteEditingClicked" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Filter Chips -->
+                <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                    <Button x:Name="FilterAllBtn" Text="All" FontSize="11.5" Padding="4,5" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="All" />
+                    <Button x:Name="FilterUrgentBtn" Grid.Column="1" Text="Urgent" FontSize="11.5" Padding="4,5" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Urgent" />
+                    <Button x:Name="FilterUpcomingBtn" Grid.Column="2" Text="Healthy" FontSize="11.5" Padding="4,5" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Healthy" />
+                    <Button x:Name="FilterInactiveBtn" Grid.Column="3" Text="Paused/Done" FontSize="10.5" Padding="2,5" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Inactive" />
+                </Grid>
+
+                <!-- Reminder Cards List -->
+                <VerticalStackLayout x:Name="RemindersStack" Spacing="10" />
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Button Style="{StaticResource FabButton}" Clicked="OnOpenNewClicked" />
+    </Grid>
 
 </ContentPage>

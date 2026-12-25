@@ -29,6 +29,11 @@
     <Color x:Key="CardAltDark">#172338</Color>
     <Color x:Key="BorderLight">#DCE5F2</Color>
     <Color x:Key="BorderDark">#22324C</Color>
+    <Color x:Key="SecondaryBtnLight">#DCE6F4</Color>
+    <Color x:Key="SecondaryBtnBorderLight">#8BA0BE</Color>
+    <Color x:Key="SecondaryBtnDark">#243550</Color>
+    <Color x:Key="SecondaryBtnBorderDark">#4A658A</Color>
+    <Color x:Key="PrimaryStrong">#0F766E</Color>
 
     <Color x:Key="TextPrimaryLight">#0B1324</Color>
     <Color x:Key="TextPrimaryDark">#F8FAFC</Color>

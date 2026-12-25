@@ -8,9 +8,10 @@
         <VerticalStackLayout Padding="14,10,14,28" Spacing="12">
 
             <!-- Mode Tabs -->
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button x:Name="BtnFillUps" Text="FILL-UPS" FontSize="12" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnTabClicked" CommandParameter="0" />
-                <Button x:Name="BtnCosts" Grid.Column="1" Text="COSTS" FontSize="12" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnTabClicked" CommandParameter="1" />
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                <Button x:Name="BtnFillUps" Text="FILL-UPS" FontSize="11.5" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnTabClicked" CommandParameter="0" />
+                <Button x:Name="BtnCosts" Grid.Column="1" Text="COSTS" FontSize="11.5" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnTabClicked" CommandParameter="1" />
+                <Button x:Name="BtnDriving" Grid.Column="2" Text="DRIVING" FontSize="11.5" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnTabClicked" CommandParameter="2" />
             </Grid>
 
             <!-- FILL-UPS TAB -->
@@ -30,15 +31,17 @@
 
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="Total Fuel Volume" Style="{StaticResource MutedLabel}" />
+                        <Label Text="Fuel Volume &amp; Frequency" Style="{StaticResource MutedLabel}" />
                         <Label x:Name="VolTotalLabel" Text="0 L" FontFamily="OpenSansSemibold" FontSize="28" />
-                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
                             <VerticalStackLayout><Label x:Name="VolThisYear" Text="0" FontFamily="OpenSansSemibold" /><Label Text="This year" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
                             <VerticalStackLayout Grid.Column="1"><Label x:Name="VolThisMonth" Text="0" FontFamily="OpenSansSemibold" /><Label Text="This month" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
                             <VerticalStackLayout Grid.Row="1"><Label x:Name="VolPrevYear" Text="0" FontFamily="OpenSansSemibold" /><Label Text="Previous year" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
                             <VerticalStackLayout Grid.Row="1" Grid.Column="1"><Label x:Name="VolPrevMonth" Text="0" FontFamily="OpenSansSemibold" /><Label Text="Previous month" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
                             <VerticalStackLayout Grid.Row="2"><Label x:Name="VolMinLabel" Text="—" FontFamily="OpenSansSemibold" TextColor="#38BDF8" /><Label Text="Min fill-up" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
                             <VerticalStackLayout Grid.Row="2" Grid.Column="1"><Label x:Name="VolMaxLabel" Text="—" FontFamily="OpenSansSemibold" TextColor="#38BDF8" /><Label Text="Max fill-up" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="3"><Label x:Name="VolAvgLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Avg fill-up" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="3" Grid.Column="1"><Label x:Name="AvgDaysFillLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Avg days / fill" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
@@ -46,11 +49,32 @@
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="10">
                         <Label x:Name="AvgEffCaption" Text="Average Fuel Consumption" Style="{StaticResource MutedLabel}" />
-                        <Label x:Name="AvgEffLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="28" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                            <VerticalStackLayout><Label x:Name="BestEffLabel" Text="—" FontFamily="OpenSansSemibold" TextColor="#22C55E" /><Label Text="Best consumption" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
-                            <VerticalStackLayout Grid.Column="1"><Label x:Name="WorstEffLabel" Text="—" FontFamily="OpenSansSemibold" TextColor="#EF4444" /><Label Text="Worst consumption" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                        <Label x:Name="AvgEffLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="28" TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                            <VerticalStackLayout><Label x:Name="BestEffLabel" Text="—" FontFamily="OpenSansSemibold" TextColor="#10B981" /><Label Text="Best" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1"><Label x:Name="WorstEffLabel" Text="—" FontFamily="OpenSansSemibold" TextColor="#E11D48" /><Label Text="Worst" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1"><Label x:Name="MedianEffLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Median" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Grid.Column="1"><Label x:Name="RecentAvgEffLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Last 3 avg" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="2" Grid.ColumnSpan="2"><Label x:Name="StdDevEffLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Consistency (spread / std dev)" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
                         </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label x:Name="PriceCaptionLabel" Text="Fuel Price Range" Style="{StaticResource MutedLabel}" />
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                            <VerticalStackLayout><Label x:Name="PriceAvgLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="15" /><Label Text="Average" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1"><Label x:Name="PriceMinLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="15" TextColor="#10B981" /><Label Text="Lowest" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="2"><Label x:Name="PriceMaxLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="15" TextColor="#F59E0B" /><Label Text="Highest" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border x:Name="TagStatsCard" Style="{StaticResource Card}" IsVisible="False">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Mileage by Driving Condition" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="TagBarsView" HeightRequest="140" />
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>
@@ -63,16 +87,26 @@
                             <Label x:Name="CostPerDistCaption" Text="Avg cost / km" Style="{StaticResource MutedLabel}" FontSize="12" />
                             <Label x:Name="CostPerDistLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="22" />
                             <Label x:Name="FuelOnlyCostPerDistLabel" Text="Fuel only: —" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="ServiceCostPerDistLabel" Text="Maint: —" Style="{StaticResource MutedLabel}" FontSize="11" />
                         </VerticalStackLayout>
                     </Border>
                     <Border Grid.Column="1" Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="2">
-                            <Label Text="Entries logged" Style="{StaticResource MutedLabel}" FontSize="12" />
-                            <Label x:Name="ExpenseCountLabel" Text="0" FontFamily="OpenSansSemibold" FontSize="22" />
-                            <Label x:Name="FillCountSubLabel" Text="0 fill-ups" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label Text="Projected / Year" Style="{StaticResource MutedLabel}" FontSize="12" />
+                            <Label x:Name="ProjAnnualCostLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="22" />
+                            <Label x:Name="AvgMonthlyTotalLabel" Text="Avg/mo: —" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="ExpenseCountLabel" Text="0 records" Style="{StaticResource MutedLabel}" FontSize="11" />
                         </VerticalStackLayout>
                     </Border>
                 </Grid>
+
+                <!-- Visual Donut Chart with numbers & % -->
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Cost Breakdown" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="CostDonutView" HeightRequest="175" />
+                    </VerticalStackLayout>
+                </Border>
 
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="10">
@@ -109,6 +143,64 @@
                             <VerticalStackLayout Grid.Column="1"><Label x:Name="OthThisMonth" Text="₹0" FontFamily="OpenSansSemibold" /><Label Text="This month" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
                             <VerticalStackLayout Grid.Row="1"><Label x:Name="OthPrevYear" Text="₹0" FontFamily="OpenSansSemibold" /><Label Text="Previous year" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
                             <VerticalStackLayout Grid.Row="1" Grid.Column="1"><Label x:Name="OthPrevMonth" Text="₹0" FontFamily="OpenSansSemibold" /><Label Text="Previous month" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Expense Highlights" Style="{StaticResource SectionTitle}" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                            <VerticalStackLayout><Label x:Name="MostExpMonthLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Highest spend month" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1"><Label x:Name="AvgExpenseLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Avg service/expense" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Grid.ColumnSpan="2"><Label x:Name="TopExpenseLabel" Text="—" FontFamily="OpenSansSemibold" LineBreakMode="TailTruncation" /><Label Text="Largest single expense" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- DRIVING TAB -->
+            <VerticalStackLayout x:Name="DrivingStack" Spacing="10" IsVisible="False">
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Distance &amp; Pace" Style="{StaticResource MutedLabel}" />
+                        <Label x:Name="TotalDistLabel" Text="0 km" FontFamily="OpenSansSemibold" FontSize="28" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                            <VerticalStackLayout><Label x:Name="AvgDailyDistLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Avg / day" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1"><Label x:Name="AvgMonthlyDistLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Avg / month" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1"><Label x:Name="ProjAnnualDistLabel" Text="—" FontFamily="OpenSansSemibold" TextColor="#38BDF8" /><Label Text="Projected / year" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Grid.Column="1"><Label x:Name="CurrentOdoLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Current odometer" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label x:Name="DistChartTitle" Text="Monthly Distance Driven (6M)" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="DistBarView" HeightRequest="175" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Refill Gap Records" Style="{StaticResource SectionTitle}" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                            <VerticalStackLayout><Label x:Name="MaxDistGapLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Longest tank range" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1"><Label x:Name="MinDistGapLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Shortest gap" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1"><Label x:Name="MaxDaysGapLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Most days between fills" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Grid.Column="1"><Label x:Name="MinDaysGapLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Fewest days between fills" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Favorites &amp; Reminders" Style="{StaticResource SectionTitle}" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                            <VerticalStackLayout><Label x:Name="TopStationLabel" Text="—" FontFamily="OpenSansSemibold" LineBreakMode="TailTruncation" /><Label Text="Most visited station" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1"><Label x:Name="TopVendorLabel" Text="—" FontFamily="OpenSansSemibold" LineBreakMode="TailTruncation" /><Label Text="Top workshop / vendor" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1"><Label x:Name="RemHealthLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Active reminders" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Grid.Column="1"><Label x:Name="RemEstCostLabel" Text="—" FontFamily="OpenSansSemibold" /><Label Text="Urgent est. cost" Style="{StaticResource MutedLabel}" FontSize="11" /></VerticalStackLayout>
                         </Grid>
                     </VerticalStackLayout>
                 </Border>

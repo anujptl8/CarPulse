@@ -167,21 +167,28 @@ public partial class DashboardPage : ContentPage
             var evals = ReminderEvaluator.EvaluateAll(
                 reminders, summary.LatestOdometerKm ?? vehicle.InitialOdometerKm,
                 DateTime.UtcNow, settings.DistanceUnit,
-                settings.ReminderDueSoonKm, settings.ReminderDueSoonDays);
+                settings.ReminderDueSoonKm, settings.ReminderDueSoonDays,
+                summary.AvgDailyKm);
             RemindersStack.Children.Clear();
             var shown = evals.Take(3).ToList();
             RemindersCard.IsVisible = shown.Count > 0;
+            var isDarkRem = Application.Current?.RequestedTheme == AppTheme.Dark;
+            var mutedRemCol = isDarkRem ? Color.FromArgb("#94A3B8") : Color.FromArgb("#475569");
             foreach (var r in shown)
             {
                 var color = r.Status switch
                 {
-                    ReminderStatus.Overdue => Color.FromArgb("#FB7185"),
-                    ReminderStatus.DueSoon => Color.FromArgb("#FBBF24"),
-                    _ => Color.FromArgb("#34D399")
+                    ReminderStatus.Overdue => isDarkRem ? Color.FromArgb("#FB7185") : Color.FromArgb("#BE123C"),
+                    ReminderStatus.DueSoon => isDarkRem ? Color.FromArgb("#FBBF24") : Color.FromArgb("#B45309"),
+                    _ => isDarkRem ? Color.FromArgb("#34D399") : Color.FromArgb("#047857")
                 };
                 var row = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)], ColumnSpacing = 8 };
-                row.Add(new Label { Text = r.Reminder.Title, FontFamily = "OpenSansSemibold", FontSize = 13, VerticalOptions = LayoutOptions.Center }, 0, 0);
-                row.Add(new Label { Text = r.StatusText, FontSize = 12, TextColor = color, VerticalOptions = LayoutOptions.Center }, 1, 0);
+                var left = new VerticalStackLayout { Spacing = 1, VerticalOptions = LayoutOptions.Center };
+                left.Add(new Label { Text = r.Reminder.Title, FontFamily = "OpenSansSemibold", FontSize = 13 });
+                if (!string.IsNullOrWhiteSpace(r.PredictionText))
+                    left.Add(new Label { Text = r.PredictionText, FontSize = 11, TextColor = mutedRemCol });
+                row.Add(left, 0, 0);
+                row.Add(new Label { Text = r.StatusText, FontSize = 12, FontFamily = "OpenSansSemibold", TextColor = color, VerticalOptions = LayoutOptions.Center }, 1, 0);
                 RemindersStack.Children.Add(row);
             }
 
@@ -200,16 +207,20 @@ public partial class DashboardPage : ContentPage
 
             var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
             var textCol = isDark ? Color.FromArgb("#94A3B8") : Color.FromArgb("#475569");
+            var valueTextCol = isDark ? Color.FromArgb("#F8FAFC") : Color.FromArgb("#0B1324");
             var gridCol = isDark ? Color.FromArgb("#22324C") : Color.FromArgb("#DCE5F2");
 
+            var estSuffix = summary.IsEfficiencySeriesEstimated ? " · Est." : string.Empty;
             EffChartTitle.Text = vehicle.IsBiFuel
-                ? $"Efficiency Trend (Tank 1 · {eLabel})"
-                : $"Efficiency Trend ({eLabel})";
+                ? $"Efficiency Trend (Tank 1 · {eLabel}{estSuffix})"
+                : $"Efficiency Trend ({eLabel}{estSuffix})";
             _effDrawable.Points = summary.EfficiencySeries
                 .Select(p => new ChartPoint(p.DateLocal, p.Label, UnitConverter.ConvertEfficiencyFromKmPerLiter(p.Value, settings.EfficiencyUnit) ?? 0))
                 .ToList();
             _effDrawable.AverageLineValue = UnitConverter.ConvertEfficiencyFromKmPerLiter(summary.WeightedAvgKmPerLiter, settings.EfficiencyUnit);
+            _effDrawable.EmptyText = "Log 2+ refills to plot efficiency";
             _effDrawable.TextColor = textCol;
+            _effDrawable.ValueTextColor = valueTextCol;
             _effDrawable.GridColor = gridCol;
             EffChartView.Invalidate();
 
@@ -220,11 +231,13 @@ public partial class DashboardPage : ContentPage
                 .Select(p => new ChartPoint(p.DateLocal, p.Label, UnitConverter.ConvertPricePerLiterToDisplay(p.Value, settings.VolumeUnit)))
                 .ToList();
             _priceDrawable.TextColor = textCol;
+            _priceDrawable.ValueTextColor = valueTextCol;
             _priceDrawable.GridColor = gridCol;
             PriceChartView.Invalidate();
 
             _spendDrawable.Bars = summary.MonthlySpendSeries;
             _spendDrawable.TextColor = textCol;
+            _spendDrawable.ValueTextColor = valueTextCol;
             _spendDrawable.GridColor = gridCol;
             SpendChartView.Invalidate();
         }
@@ -246,8 +259,5 @@ public partial class DashboardPage : ContentPage
         await MotionHelper.PulseFabAsync(FabBtn);
         await QuickAddSheet.OpenAsync();
     }
-    private async void OnStatsClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync(nameof(StatsPage));
-    private async void OnChartsClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync(nameof(ChartsPage));
-    private async void OnCalculatorClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync(nameof(CalculatorPage));
     private async void OnManageRemindersClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync(nameof(RemindersPage));
 }

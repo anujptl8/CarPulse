@@ -2,7 +2,14 @@ using CarPulse.Core.Models;
 
 namespace CarPulse.Core.Services;
 
-public sealed record ServiceScheduleTemplate(string Key, string CategoryId, string Title, double? IntervalKm, int? IntervalMonths, string Summary)
+public sealed record ServiceScheduleTemplate(
+    string Key,
+    string CategoryId,
+    string Title,
+    double? IntervalKm,
+    int? IntervalMonths,
+    string Summary,
+    double? EstimatedCost = null)
 {
     public string FormatSummary(DistanceUnit unit)
     {
@@ -23,17 +30,17 @@ public static class ServiceTemplates
 {
     public static IReadOnlyList<ServiceScheduleTemplate> Defaults { get; } =
     [
-        new("oil", "srv_oil", "Engine Oil & Filter", 10000, 12, "Every 10,000 km or 12 months"),
-        new("air", "srv_filters", "Air & Cabin Filter", 15000, 12, "Every 15,000 km or 12 months"),
-        new("align", "srv_alignment", "Wheel Alignment & Balancing", 10000, 6, "Every 10,000 km or 6 months"),
-        new("rotate", "prt_tyres", "Tyre Rotation", 10000, 12, "Every 10,000 km or 12 months"),
-        new("brake_fluid", "srv_coolant", "Brake Fluid Replacement", 40000, 24, "Every 40,000 km or 24 months"),
-        new("coolant", "srv_coolant", "Coolant Flush", 40000, 36, "Every 40,000 km or 36 months"),
-        new("ac", "srv_ac", "AC Service & Filter Check", 20000, 12, "Every 20,000 km or 12 months"),
-        new("battery", "prt_battery", "Battery Health Check", null, 6, "Every 6 months"),
-        new("wipers", "prt_wipers", "Wiper Blades Inspection", null, 12, "Every 12 months"),
-        new("puc", "oth_emission", "PUC / Emission Renewal", null, 6, "Every 6 months"),
-        new("ins", "oth_insurance", "Insurance Renewal", null, 12, "Every 12 months")
+        new("oil", "srv_oil", "Engine Oil & Filter", 10000, 12, "Every 10,000 km or 12 months", 3500),
+        new("air", "srv_filters", "Air & Cabin Filter", 15000, 12, "Every 15,000 km or 12 months", 1200),
+        new("align", "srv_alignment", "Wheel Alignment & Balancing", 10000, 6, "Every 10,000 km or 6 months", 800),
+        new("rotate", "prt_tyres", "Tyre Rotation", 10000, 12, "Every 10,000 km or 12 months", 500),
+        new("brake_fluid", "srv_coolant", "Brake Fluid Replacement", 40000, 24, "Every 40,000 km or 24 months", 1200),
+        new("coolant", "srv_coolant", "Coolant Flush", 40000, 36, "Every 40,000 km or 36 months", 1500),
+        new("ac", "srv_ac", "AC Service & Filter Check", 20000, 12, "Every 20,000 km or 12 months", 2200),
+        new("battery", "prt_battery", "Battery Health Check", null, 6, "Every 6 months", 0),
+        new("wipers", "prt_wipers", "Wiper Blades Inspection", null, 12, "Every 12 months", 700),
+        new("puc", "oth_emission", "PUC / Emission Renewal", null, 6, "Every 6 months", 150),
+        new("ins", "oth_insurance", "Insurance Renewal", null, 12, "Every 12 months", 12000)
     ];
 }
 

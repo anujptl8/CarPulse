@@ -73,11 +73,27 @@ public sealed class ReminderCheckReceiver : BroadcastReceiver
             var currentOdo = Math.Max(vehicleRow.InitialOdometerKm, Math.Max(maxFuel, Math.Max(maxExp, maxTrip)));
 
             var reminders = conn.Table<ReminderRow>()
-                .Where(r => r.VehicleId == vehicleRow.Id && r.IsEnabled)
+                .Where(r => r.VehicleId == vehicleRow.Id && r.IsEnabled && !r.IsCompleted)
                 .ToList()
-                .Select(r => r.ToDomain());
+                .Select(r => r.ToDomain())
+                .ToList();
+            if (reminders.Count == 0) continue;
 
-            foreach (var eval in ReminderEvaluator.EvaluateAll(reminders, currentOdo, nowUtc, distUnit, dueKm, dueDays))
+            var fuelSamples = conn.Table<FuelEntryRow>()
+                .Where(f => f.VehicleId == vehicleRow.Id)
+                .ToList()
+                .Select(f => f.ToDomain());
+            var expSamples = conn.Table<ExpenseEntryRow>()
+                .Where(e => e.VehicleId == vehicleRow.Id && e.OdometerKm != null)
+                .ToList()
+                .Select(e => e.ToDomain());
+            var tripSamples = conn.Table<TripEntryRow>()
+                .Where(t => t.VehicleId == vehicleRow.Id && t.EndOdometerKm != null)
+                .ToList()
+                .Select(t => t.ToDomain());
+            var avgDailyKm = ReminderEvaluator.ComputeAverageDailyKm(fuelSamples, expSamples, tripSamples, nowUtc);
+
+            foreach (var eval in ReminderEvaluator.EvaluateAll(reminders, currentOdo, nowUtc, distUnit, dueKm, dueDays, avgDailyKm))
             {
                 if (eval.Status == ReminderStatus.Ok) continue;
                 var label = multiVehicle ? $"{vehicleRow.Name}: {eval.Reminder.Title}" : eval.Reminder.Title;
@@ -89,8 +105,8 @@ public sealed class ReminderCheckReceiver : BroadcastReceiver
 
         var ordered = urgent
             .OrderByDescending(u => u.Eval.Status)
-            .ThenBy(u => u.Eval.RemainingDays ?? int.MaxValue)
-            .ThenBy(u => u.Eval.RemainingKm ?? double.MaxValue)
+            .ThenByDescending(u => u.Eval.EffectiveProgress)
+            .ThenBy(u => u.Eval.EffectiveDueDateUtc ?? DateTime.MaxValue)
             .ToList();
 
         var title = ordered.Count == 1 ? "1 Car Pulse Reminder Due" : $"{ordered.Count} Car Pulse Reminders Due";

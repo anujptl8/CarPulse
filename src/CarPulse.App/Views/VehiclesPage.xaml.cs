@@ -166,8 +166,10 @@ public partial class VehiclesPage : ContentPage
                 FontSize = 12,
                 Padding = new Thickness(12, 4),
                 MinimumHeightRequest = 36,
-                BackgroundColor = isDark ? Color.FromArgb("#1E293B") : Color.FromArgb("#E2E8F0"),
-                TextColor = isDark ? Colors.White : Color.FromArgb("#0F172A")
+                BackgroundColor = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4"),
+                BorderColor = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE"),
+                BorderWidth = 1,
+                TextColor = isDark ? Colors.White : Color.FromArgb("#0B1324")
             };
             editBtn.Clicked += async (_, _) => await Shell.Current.GoToAsync($"{nameof(VehicleEditorPage)}?id={Uri.EscapeDataString(v.Id)}");
             footer.Add(editBtn, 2, 0);

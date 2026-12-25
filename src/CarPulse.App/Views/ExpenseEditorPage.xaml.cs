@@ -56,14 +56,15 @@ public partial class ExpenseEditorPage : ContentPage
         // Vendor quick chips
         VendorChipsStack.Children.Clear();
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        var chipBg = isDark ? Color.FromArgb("#1E293B") : Color.FromArgb("#E2E8F0");
-        var chipFg = isDark ? Colors.White : Color.FromArgb("#0F172A");
+        var chipBg = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4");
+        var chipBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
+        var chipFg = isDark ? Colors.White : Color.FromArgb("#0B1324");
         foreach (var v in (await _state.Database.GetVendorSuggestionsAsync(_vehicle.Id)).Take(4))
         {
             var chip = new Button
             {
-                Text = v, FontSize = 11, Padding = new Thickness(8, 3), MinimumHeightRequest = 28,
-                CornerRadius = 10, BackgroundColor = chipBg, TextColor = chipFg
+                Text = v, FontSize = 11, Padding = new Thickness(8, 3), MinimumHeightRequest = 30,
+                CornerRadius = 10, BackgroundColor = chipBg, BorderColor = chipBorder, BorderWidth = 1, TextColor = chipFg
             };
             chip.Clicked += (_, _) => VendorEntry.Text = v;
             VendorChipsStack.Children.Add(chip);
@@ -135,16 +136,20 @@ public partial class ExpenseEditorPage : ContentPage
 
     private void UpdateGroupUi()
     {
-        var activeBg = Color.FromArgb("#0D9488");
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        var idleBg = isDark ? Color.FromArgb("#19253D") : Color.FromArgb("#E2E8F0");
-        var idleFg = isDark ? Color.FromArgb("#CBD5E1") : Color.FromArgb("#0F172A");
+        var activeBg = isDark ? Color.FromArgb("#00D4B6") : Color.FromArgb("#0F766E");
+        var activeFg = isDark ? Color.FromArgb("#041E1D") : Colors.White;
+        var idleBg = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4");
+        var idleBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
+        var idleFg = isDark ? Color.FromArgb("#F1F5F9") : Color.FromArgb("#0B1324");
 
         foreach (var (btn, g) in new[] { (BtnService, ExpenseGroup.Service), (BtnPart, ExpenseGroup.Part), (BtnOther, ExpenseGroup.Other) })
         {
             var sel = _group == g;
             btn.BackgroundColor = sel ? activeBg : idleBg;
-            btn.TextColor = sel ? Colors.White : idleFg;
+            btn.TextColor = sel ? activeFg : idleFg;
+            btn.BorderColor = sel ? activeBg : idleBorder;
+            btn.BorderWidth = 1;
         }
         PartDetailsCard.IsVisible = _group == ExpenseGroup.Part;
     }
@@ -157,23 +162,6 @@ public partial class ExpenseEditorPage : ContentPage
             UpdateGroupUi();
             await LoadCategoriesAsync();
         }
-    }
-
-    private async void OnAddCategoryClicked(object? sender, EventArgs e)
-    {
-        var name = await DisplayPromptAsync("New Category", $"Name for your custom {_group} category:", "Add", "Cancel", maxLength: 40);
-        if (string.IsNullOrWhiteSpace(name)) return;
-
-        var cat = new ExpenseCategory
-        {
-            Group = _group,
-            Name = name.Trim(),
-            IconGlyph = _group == ExpenseGroup.Part ? "📦" : _group == ExpenseGroup.Other ? "🧾" : "🔧",
-            IsBuiltIn = false,
-            SortOrder = 999
-        };
-        await _state.Database.SaveCategoryAsync(cat);
-        await LoadCategoriesAsync(cat.Id);
     }
 
     private void OnBreakdownChanged(object? sender, TextChangedEventArgs e)
@@ -298,12 +286,35 @@ public partial class ExpenseEditorPage : ContentPage
                     IntervalMonths = rMonths,
                     NextDueOdometerKm = intervalKm.HasValue ? baseOdo + intervalKm.Value : null,
                     NextDueDateUtc = rMonths.HasValue ? occurredUtc.AddMonths(rMonths.Value) : null,
-                    LastCompletedOdometerKm = odoKm,
+                    LastCompletedOdometerKm = odoKm ?? baseOdo,
                     LastCompletedDateUtc = occurredUtc,
                     IsRecurring = true,
                     IsEnabled = true
                 };
                 await _state.Database.SaveReminderAsync(reminder);
+            }
+            else if (_editing == null && !string.IsNullOrWhiteSpace(entry.CategoryId))
+            {
+                var activeRems = (await _state.Database.GetRemindersAsync(_vehicle.Id))
+                    .Where(r => r.IsEnabled && !r.IsCompleted && string.Equals(r.CategoryId, entry.CategoryId, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                if (activeRems.Count > 0)
+                {
+                    var names = string.Join(", ", activeRems.Select(r => r.Title));
+                    var reset = await DisplayAlertAsync(
+                        "Update Reminder?",
+                        $"Found matching reminder(s): {names}. Reset next due date/odometer from this record?",
+                        "Reset", "Skip");
+                    if (reset)
+                    {
+                        var anchorOdo = odoKm ?? await _state.Database.GetLatestOdometerKmAsync(_vehicle);
+                        foreach (var r in activeRems)
+                        {
+                            ReminderEvaluator.MarkCompleted(r, anchorOdo, occurredUtc);
+                            await _state.Database.SaveReminderAsync(r);
+                        }
+                    }
+                }
             }
 
             _state.NotifyDataChanged();

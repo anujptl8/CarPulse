@@ -34,11 +34,17 @@ public sealed class CarPulseDatabase
             await conn.CreateTableAsync<VehicleSpecsRow>();
             await conn.CreateTableAsync<TyreLogRow>();
 
-            // Seed default categories once
+            // Seed default categories once, and ensure newly added built-in categories exist for upgraded installs.
             if (await conn.Table<ExpenseCategoryRow>().CountAsync() == 0)
             {
                 var defaults = ExpenseCategory.CreateDefaults().Select(ExpenseCategoryRow.FromDomain);
                 await conn.InsertAllAsync(defaults);
+            }
+            else if (await conn.FindAsync<ExpenseCategoryRow>("srv_other") == null)
+            {
+                var srvOther = ExpenseCategory.CreateDefaults().FirstOrDefault(c => c.Id == "srv_other");
+                if (srvOther != null)
+                    await conn.InsertAsync(ExpenseCategoryRow.FromDomain(srvOther));
             }
 
             // Ensure there is at least one vehicle ready on first launch

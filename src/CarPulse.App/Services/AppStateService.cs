@@ -161,11 +161,23 @@ public sealed class AppStateService
         {
             var rems = await Database.GetRemindersAsync(v.Id);
             if (rems.Count == 0) continue;
-            var odo = v.Id == vehicle.Id
-                ? (summary.LatestOdometerKm ?? v.InitialOdometerKm)
-                : await Database.GetLatestOdometerKmAsync(v);
+            double odo;
+            double? avgDailyKm;
+            if (v.Id == vehicle.Id)
+            {
+                odo = summary.LatestOdometerKm ?? v.InitialOdometerKm;
+                avgDailyKm = summary.AvgDailyKm;
+            }
+            else
+            {
+                odo = await Database.GetLatestOdometerKmAsync(v);
+                var vf = await Database.GetFuelEntriesAsync(v.Id);
+                var ve = await Database.GetExpensesAsync(v.Id);
+                var vt = await Database.GetTripsAsync(v.Id);
+                avgDailyKm = ReminderEvaluator.ComputeAverageDailyKm(vf, ve, vt, nowUtc);
+            }
             foreach (var eval in ReminderEvaluator.EvaluateAll(
-                rems, odo, nowUtc, Settings.DistanceUnit, Settings.ReminderDueSoonKm, Settings.ReminderDueSoonDays))
+                rems, odo, nowUtc, Settings.DistanceUnit, Settings.ReminderDueSoonKm, Settings.ReminderDueSoonDays, avgDailyKm))
             {
                 if (eval.Status == ReminderStatus.Ok) continue;
                 var label = multiVehicle ? $"{v.Name}: {eval.Reminder.Title}" : eval.Reminder.Title;
@@ -177,8 +189,8 @@ public sealed class AppStateService
         {
             var ordered = urgent
                 .OrderByDescending(u => u.Eval.Status)
-                .ThenBy(u => u.Eval.RemainingDays ?? int.MaxValue)
-                .ThenBy(u => u.Eval.RemainingKm ?? double.MaxValue)
+                .ThenByDescending(u => u.Eval.EffectiveProgress)
+                .ThenBy(u => u.Eval.EffectiveDueDateUtc ?? DateTime.MaxValue)
                 .ToList();
             var body = string.Join(" · ", ordered.Take(3).Select(u => $"{u.Label} ({u.Eval.StatusText})"));
             var digest = string.Join("|", ordered.Select(u => $"{u.Eval.Reminder.Id}:{u.Eval.Status}"));

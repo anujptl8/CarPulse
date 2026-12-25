@@ -35,6 +35,7 @@ public partial class ServiceLogPage : ContentPage
         }
         PeriodBar.RefreshThemeColors();
         UpdateFilterButtons();
+        UpdateFilterIconState();
         await LoadAsync();
     }
 
@@ -129,32 +130,52 @@ public partial class ServiceLogPage : ContentPage
     private void UpdateFilterButtons()
     {
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        var activeBg = isDark ? Color.FromArgb("#00C2A8") : Color.FromArgb("#0D9488");
+        var activeBg = isDark ? Color.FromArgb("#00D4B6") : Color.FromArgb("#0F766E");
         var activeFg = isDark ? Color.FromArgb("#041E1D") : Colors.White;
-        var idleBg = isDark ? Color.FromArgb("#172338") : Color.FromArgb("#E2E8F0");
-        var idleFg = isDark ? Color.FromArgb("#CBD5E1") : Color.FromArgb("#0F172A");
+        var idleBg = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4");
+        var idleBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
+        var idleFg = isDark ? Color.FromArgb("#F1F5F9") : Color.FromArgb("#0B1324");
 
         foreach (var (btn, key) in new[] { (BtnAll, "All"), (BtnService, "Service"), (BtnPart, "Part"), (BtnOther, "Other") })
         {
-            btn.BackgroundColor = _filter == key ? activeBg : idleBg;
-            btn.TextColor = _filter == key ? activeFg : idleFg;
+            var sel = _filter == key;
+            btn.BackgroundColor = sel ? activeBg : idleBg;
+            btn.TextColor = sel ? activeFg : idleFg;
+            btn.BorderColor = sel ? activeBg : idleBorder;
+            btn.BorderWidth = 1;
         }
+    }
+
+    private void UpdateFilterIconState()
+    {
+        var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        var hasFilter = _period != DashboardPeriod.AllTime || !string.IsNullOrWhiteSpace(SearchInput.Text);
+        var active = FilterPanel.IsVisible || hasFilter;
+        FilterToggleBtn.BackgroundColor = active
+            ? Color.FromArgb("#0F766E")
+            : (isDark ? Color.FromArgb("#243B5A") : Color.FromArgb("#1E293B"));
+        FilterToggleBtn.BorderColor = active
+            ? Color.FromArgb("#5EEAD4")
+            : (isDark ? Color.FromArgb("#5A7CA6") : Color.FromArgb("#475569"));
     }
 
     private async void OnToggleFilterClicked(object? sender, EventArgs e)
     {
         if (FilterPanel.IsVisible) FilterPanel.IsVisible = false;
         else await MotionHelper.CrossfadeAsync(FilterPanel);
+        UpdateFilterIconState();
     }
 
     private async void OnPeriodChanged(object? sender, DashboardPeriod period)
     {
         _period = period;
+        UpdateFilterIconState();
         await LoadAsync();
     }
 
     private async void OnSearchChanged(object? sender, TextChangedEventArgs e)
     {
+        UpdateFilterIconState();
         _searchCts?.Cancel();
         _searchCts?.Dispose();
         var cts = new CancellationTokenSource();

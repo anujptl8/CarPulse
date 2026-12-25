@@ -48,13 +48,6 @@
                         </VerticalStackLayout>
                     </Border>
 
-                    <!-- Quick Navigation Pills -->
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                        <Button Text="Stats" Style="{StaticResource SecondaryButton}" Clicked="OnStatsClicked" />
-                        <Button Grid.Column="1" Text="Charts" Style="{StaticResource SecondaryButton}" Clicked="OnChartsClicked" />
-                        <Button Grid.Column="2" Text="Trip Calc" Style="{StaticResource SecondaryButton}" Clicked="OnCalculatorClicked" />
-                    </Grid>
-
                     <!-- 2x2 KPI Grid -->
                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
                         <Border Style="{StaticResource Card}">

@@ -14,6 +14,11 @@ public sealed class Reminder
     public DateTime? LastCompletedDateUtc { get; set; }
     public bool IsRecurring { get; set; } = true;
     public bool IsEnabled { get; set; } = true;
+    public bool IsCompleted { get; set; }
+    public int SnoozeCount { get; set; }
+    public double? EstimatedCost { get; set; }
+    public double? AlertLeadKm { get; set; }
+    public int? AlertLeadDays { get; set; }
     public string Notes { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

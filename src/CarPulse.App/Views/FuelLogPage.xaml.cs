@@ -38,6 +38,7 @@ public partial class FuelLogPage : ContentPage
         }
         PeriodBar.RefreshThemeColors();
         BuildTagChips();
+        UpdateFilterIconState();
         await LoadAsync();
     }
 
@@ -60,6 +61,11 @@ public partial class FuelLogPage : ContentPage
     private void BuildTagChips()
     {
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        var activeBg = isDark ? Color.FromArgb("#00D4B6") : Color.FromArgb("#0F766E");
+        var activeFg = isDark ? Color.FromArgb("#041E1D") : Colors.White;
+        var idleBg = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4");
+        var idleBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
+        var idleFg = isDark ? Color.FromArgb("#F1F5F9") : Color.FromArgb("#0B1324");
         TagChipsStack.Children.Clear();
         foreach (var tag in FilterTags)
         {
@@ -69,19 +75,35 @@ public partial class FuelLogPage : ContentPage
                 Text = tag,
                 FontSize = 11,
                 Padding = new Thickness(10, 4),
-                MinimumHeightRequest = 30,
+                MinimumHeightRequest = 32,
                 CornerRadius = 12,
-                BackgroundColor = sel ? Color.FromArgb("#0D9488") : (isDark ? Color.FromArgb("#172338") : Color.FromArgb("#E2E8F0")),
-                TextColor = sel ? Colors.White : (isDark ? Color.FromArgb("#CBD5E1") : Color.FromArgb("#0F172A"))
+                BackgroundColor = sel ? activeBg : idleBg,
+                TextColor = sel ? activeFg : idleFg,
+                BorderColor = sel ? activeBg : idleBorder,
+                BorderWidth = 1
             };
             chip.Clicked += async (_, _) =>
             {
                 _tagFilter = tag;
                 BuildTagChips();
+                UpdateFilterIconState();
                 await LoadAsync();
             };
             TagChipsStack.Children.Add(chip);
         }
+    }
+
+    private void UpdateFilterIconState()
+    {
+        var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        var hasFilter = _period != DashboardPeriod.AllTime || _tagFilter != "All" || !string.IsNullOrWhiteSpace(SearchInput.Text);
+        var active = FiltersPanel.IsVisible || hasFilter;
+        FilterToggleBtn.BackgroundColor = active
+            ? Color.FromArgb("#0F766E")
+            : (isDark ? Color.FromArgb("#243B5A") : Color.FromArgb("#1E293B"));
+        FilterToggleBtn.BorderColor = active
+            ? Color.FromArgb("#5EEAD4")
+            : (isDark ? Color.FromArgb("#5A7CA6") : Color.FromArgb("#475569"));
     }
 
     private async Task LoadAsync()
@@ -259,15 +281,20 @@ public partial class FuelLogPage : ContentPage
 
     private void UpdateTankButtons()
     {
-        var activeBg = Color.FromArgb("#0D9488");
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        var idleBg = isDark ? Color.FromArgb("#172338") : Color.FromArgb("#E2E8F0");
-        var idleFg = isDark ? Color.FromArgb("#CBD5E1") : Color.FromArgb("#0F172A");
+        var activeBg = isDark ? Color.FromArgb("#00D4B6") : Color.FromArgb("#0F766E");
+        var activeFg = isDark ? Color.FromArgb("#041E1D") : Colors.White;
+        var idleBg = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4");
+        var idleBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
+        var idleFg = isDark ? Color.FromArgb("#F1F5F9") : Color.FromArgb("#0B1324");
 
         foreach (var (btn, t) in new[] { (BtnTankAll, 0), (BtnTank1, 1), (BtnTank2, 2) })
         {
-            btn.BackgroundColor = _tankFilter == t ? activeBg : idleBg;
-            btn.TextColor = _tankFilter == t ? Colors.White : idleFg;
+            var sel = _tankFilter == t;
+            btn.BackgroundColor = sel ? activeBg : idleBg;
+            btn.TextColor = sel ? activeFg : idleFg;
+            btn.BorderColor = sel ? activeBg : idleBorder;
+            btn.BorderWidth = 1;
         }
     }
 
@@ -277,16 +304,19 @@ public partial class FuelLogPage : ContentPage
             FiltersPanel.IsVisible = false;
         else
             await MotionHelper.CrossfadeAsync(FiltersPanel);
+        UpdateFilterIconState();
     }
 
     private async void OnPeriodChanged(object? sender, DashboardPeriod period)
     {
         _period = period;
+        UpdateFilterIconState();
         await LoadAsync();
     }
 
     private async void OnSearchChanged(object? sender, TextChangedEventArgs e)
     {
+        UpdateFilterIconState();
         _searchCts?.Cancel();
         _searchCts?.Dispose();
         var cts = new CancellationTokenSource();

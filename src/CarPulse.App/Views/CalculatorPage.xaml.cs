@@ -41,15 +41,20 @@ public partial class CalculatorPage : ContentPage
 
     private void ApplyModeUi()
     {
-        var activeBg = Color.FromArgb("#0D9488");
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        var idleBg = isDark ? Color.FromArgb("#19253D") : Color.FromArgb("#E2E8F0");
-        var idleFg = isDark ? Color.FromArgb("#CBD5E1") : Color.FromArgb("#0F172A");
+        var activeBg = isDark ? Color.FromArgb("#00D4B6") : Color.FromArgb("#0F766E");
+        var activeFg = isDark ? Color.FromArgb("#041E1D") : Colors.White;
+        var idleBg = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4");
+        var idleBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
+        var idleFg = isDark ? Color.FromArgb("#F1F5F9") : Color.FromArgb("#0B1324");
 
         foreach (var (btn, m) in new[] { (BtnTripCost, 0), (BtnRange, 1), (BtnQuickEff, 2) })
         {
-            btn.BackgroundColor = _mode == m ? activeBg : idleBg;
-            btn.TextColor = _mode == m ? Colors.White : idleFg;
+            var sel = _mode == m;
+            btn.BackgroundColor = sel ? activeBg : idleBg;
+            btn.TextColor = sel ? activeFg : idleFg;
+            btn.BorderColor = sel ? activeBg : idleBorder;
+            btn.BorderWidth = 1;
         }
 
         var s = _state.Settings;
@@ -58,8 +63,6 @@ public partial class CalculatorPage : ContentPage
         var eLabel = UnitConverter.EfficiencyLabel(s.EfficiencyUnit);
         var cur = s.CurrencySymbol;
         var effDisp = UnitConverter.ConvertEfficiencyFromKmPerLiter(_avgKmPerL, s.EfficiencyUnit);
-
-        QuickDistStack.IsVisible = _mode == 0;
 
         if (_mode == 0)
         {
@@ -188,12 +191,6 @@ public partial class CalculatorPage : ContentPage
             ApplyModeUi();
             Calculate();
         }
-    }
-
-    private void OnQuickPresetClicked(object? sender, EventArgs e)
-    {
-        if (sender is Button btn && btn.CommandParameter is string val)
-            Field1Entry.Text = val;
     }
 
     private void OnInputChanged(object? sender, TextChangedEventArgs e) => Calculate();

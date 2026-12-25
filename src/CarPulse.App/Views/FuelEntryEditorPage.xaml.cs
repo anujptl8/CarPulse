@@ -62,8 +62,9 @@ public partial class FuelEntryEditorPage : ContentPage
         // Station suggestion chips
         StationChipsStack.Children.Clear();
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        var chipIdleBg = isDark ? Color.FromArgb("#1E293B") : Color.FromArgb("#E2E8F0");
-        var chipIdleFg = isDark ? Colors.White : Color.FromArgb("#0F172A");
+        var chipIdleBg = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4");
+        var chipIdleBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
+        var chipIdleFg = isDark ? Colors.White : Color.FromArgb("#0B1324");
         var stations = await _state.Database.GetStationSuggestionsAsync(_vehicle.Id);
         foreach (var st in stations.Take(4))
         {
@@ -72,9 +73,11 @@ public partial class FuelEntryEditorPage : ContentPage
                 Text = st,
                 FontSize = 11,
                 Padding = new Thickness(8, 3),
-                MinimumHeightRequest = 28,
+                MinimumHeightRequest = 30,
                 CornerRadius = 10,
                 BackgroundColor = chipIdleBg,
+                BorderColor = chipIdleBorder,
+                BorderWidth = 1,
                 TextColor = chipIdleFg
             };
             chip.Clicked += (_, _) => StationEntry.Text = st;
@@ -132,6 +135,11 @@ public partial class FuelEntryEditorPage : ContentPage
             _tripMode = settings.DefaultTripCounterMode;
             UpdateOdoHeader();
 
+            // Always default Driving Conditions to "Mixed" for new refills
+            _selectedTags.Clear();
+            _selectedTags.Add("Mixed");
+            BuildTagChips();
+
             // Pre-fill last unit price to save typing
             var last = _existing.OrderByDescending(e => e.OccurredAtUtc).FirstOrDefault();
             if (last != null)
@@ -156,8 +164,11 @@ public partial class FuelEntryEditorPage : ContentPage
     private void BuildTagChips()
     {
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        var idleBg = isDark ? Color.FromArgb("#1E293B") : Color.FromArgb("#E2E8F0");
-        var idleFg = isDark ? Colors.White : Color.FromArgb("#0F172A");
+        var activeBg = isDark ? Color.FromArgb("#00D4B6") : Color.FromArgb("#0F766E");
+        var activeFg = isDark ? Color.FromArgb("#041E1D") : Colors.White;
+        var idleBg = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4");
+        var idleBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
+        var idleFg = isDark ? Colors.White : Color.FromArgb("#0B1324");
         TagsFlex.Children.Clear();
         foreach (var tag in DefaultTags)
         {
@@ -168,10 +179,12 @@ public partial class FuelEntryEditorPage : ContentPage
                 FontSize = 11,
                 Padding = new Thickness(10, 4),
                 Margin = new Thickness(0, 0, 6, 6),
-                MinimumHeightRequest = 30,
+                MinimumHeightRequest = 32,
                 CornerRadius = 12,
-                BackgroundColor = active ? Color.FromArgb("#0D9488") : idleBg,
-                TextColor = active ? Colors.White : idleFg
+                BackgroundColor = active ? activeBg : idleBg,
+                BorderColor = active ? activeBg : idleBorder,
+                BorderWidth = 1,
+                TextColor = active ? activeFg : idleFg
             };
             chip.Clicked += (_, _) =>
             {

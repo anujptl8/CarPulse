@@ -20,6 +20,7 @@ public sealed class ExpenseCategory
         new() { Id = "srv_ac", Group = ExpenseGroup.Service, Name = "AC Service", IconGlyph = "❄", IsBuiltIn = true, SortOrder = 60 },
         new() { Id = "srv_wash", Group = ExpenseGroup.Service, Name = "Wash & Detailing", IconGlyph = "✨", IsBuiltIn = true, SortOrder = 70 },
         new() { Id = "srv_inspection", Group = ExpenseGroup.Service, Name = "Inspection / Checkup", IconGlyph = "🩺", IsBuiltIn = true, SortOrder = 80 },
+        new() { Id = "srv_other", Group = ExpenseGroup.Service, Name = "Other Service", IconGlyph = "🔧", IsBuiltIn = true, SortOrder = 90 },
 
         // Parts Replaced
         new() { Id = "prt_battery", Group = ExpenseGroup.Part, Name = "Battery", IconGlyph = "🔋", IsBuiltIn = true, SortOrder = 110 },

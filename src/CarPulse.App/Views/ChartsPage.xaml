@@ -9,9 +9,10 @@
         <VerticalStackLayout x:Name="RootStack" Padding="14,10,14,28" Spacing="12">
 
             <!-- Tab selector -->
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button x:Name="BtnFuelTab" Text="FUEL CHARTS" FontSize="12" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnTabClicked" CommandParameter="0" />
-                <Button x:Name="BtnCostTab" Grid.Column="1" Text="COST CHARTS" FontSize="12" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnTabClicked" CommandParameter="1" />
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                <Button x:Name="BtnFuelTab" Text="FUEL" FontSize="11.5" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnTabClicked" CommandParameter="0" />
+                <Button x:Name="BtnCostTab" Grid.Column="1" Text="COSTS" FontSize="11.5" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnTabClicked" CommandParameter="1" />
+                <Button x:Name="BtnInsightsTab" Grid.Column="2" Text="INSIGHTS" FontSize="11.5" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnTabClicked" CommandParameter="2" />
             </Grid>
 
             <!-- Animated Stretching Period Toggle (1M / 3M / 6M / 1Y / All) -->
@@ -22,25 +23,37 @@
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="6">
                         <Label x:Name="EffTitle" Text="Efficiency Trend" Style="{StaticResource SectionTitle}" />
-                        <GraphicsView x:Name="EffView" HeightRequest="185" />
+                        <GraphicsView x:Name="EffView" HeightRequest="190" />
                     </VerticalStackLayout>
                 </Border>
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="6">
                         <Label x:Name="PriceTitle" Text="Fuel Price Trend" Style="{StaticResource SectionTitle}" />
-                        <GraphicsView x:Name="PriceView" HeightRequest="175" />
+                        <GraphicsView x:Name="PriceView" HeightRequest="180" />
                     </VerticalStackLayout>
                 </Border>
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="6">
                         <Label x:Name="DistTitle" Text="Monthly Distance Driven (6M)" Style="{StaticResource SectionTitle}" />
-                        <GraphicsView x:Name="DistView" HeightRequest="175" />
+                        <GraphicsView x:Name="DistView" HeightRequest="180" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label x:Name="HistTitle" Text="Efficiency Distribution (fills)" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="HistView" HeightRequest="175" />
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>
 
             <!-- COST CHARTS -->
             <VerticalStackLayout x:Name="CostChartsStack" Spacing="12" IsVisible="False">
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Cost Split (with % &amp; totals)" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="DonutView" HeightRequest="185" />
+                    </VerticalStackLayout>
+                </Border>
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="6">
                         <Grid ColumnDefinitions="*,Auto">
@@ -51,13 +64,47 @@
                                 <Label Text="● Other" FontSize="10" TextColor="#F59E0B" />
                             </HorizontalStackLayout>
                         </Grid>
-                        <GraphicsView x:Name="SpendView" HeightRequest="190" />
+                        <GraphicsView x:Name="SpendView" HeightRequest="195" />
                     </VerticalStackLayout>
                 </Border>
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Spending by Category" Style="{StaticResource SectionTitle}" />
                         <GraphicsView x:Name="CategoryView" HeightRequest="260" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Cumulative Ownership Spend" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="CumulativeView" HeightRequest="185" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- INSIGHTS CHARTS -->
+            <VerticalStackLayout x:Name="InsightsChartsStack" Spacing="12" IsVisible="False">
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label x:Name="ConditionTitle" Text="Mileage by Driving Condition" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="ConditionView" HeightRequest="140" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label x:Name="CostKmTitle" Text="Monthly Cost / km (6M)" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="CostKmView" HeightRequest="180" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Refuels by Day of Week" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="DowView" HeightRequest="175" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label x:Name="StationTitle" Text="Station Avg Price Comparison" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="StationView" HeightRequest="140" />
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>
