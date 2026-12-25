@@ -1,4 +1,4 @@
-﻿using CarPulse.App.Data;
+using CarPulse.App.Data;
 using CarPulse.App.Services;
 using CarPulse.App.Views;
 using Microsoft.Extensions.Logging;
@@ -25,7 +25,6 @@ public static class MauiProgram
         // Core offline services
         builder.Services.AddSingleton<CarPulseDatabase>();
         builder.Services.AddSingleton<SettingsStore>();
-        builder.Services.AddSingleton<OnlineInfoService>();
         builder.Services.AddSingleton<AttachmentStore>();
         builder.Services.AddSingleton<AppStateService>();
         builder.Services.AddSingleton<AppUpdateCoordinator>();
@@ -43,9 +42,7 @@ public static class MauiProgram
         builder.Services.AddTransient<RemindersPage>();
         builder.Services.AddTransient<CalculatorPage>();
         builder.Services.AddTransient<StatsPage>();
-        builder.Services.AddTransient<TripLogPage>();
         builder.Services.AddTransient<ChartsPage>();
-        builder.Services.AddTransient<MyStationsPage>();
         builder.Services.AddTransient<DocumentVaultPage>();
         builder.Services.AddTransient<VehicleSpecsPage>();
         builder.Services.AddTransient<TyreTrackerPage>();

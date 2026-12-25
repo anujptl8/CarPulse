@@ -80,7 +80,7 @@ public sealed class AppUpdateCoordinator
         }
     }
 
-    public async Task<AvailableUpdate?> CheckDailyAsync(bool force = false)
+    public async Task<AvailableUpdate?> CheckHourlyAsync(bool force = false)
     {
         if (!await _checkLock.WaitAsync(0)) return AvailableUpdate;
         try
@@ -95,7 +95,7 @@ public sealed class AppUpdateCoordinator
                 RaiseStateChanged();
             }
 
-            if (!_state.Settings.EnableOnlineLookups || !_state.Online.IsConnected)
+            if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
                 return AvailableUpdate;
 
             var lastChecked = _settingsStore.LoadUpdateLastCheckUtc();
@@ -149,7 +149,7 @@ public sealed class AppUpdateCoordinator
     {
         if (_popupHandledThisSession || App.IsLocked) return;
 
-        var update = await CheckDailyAsync();
+        var update = await CheckHourlyAsync();
         if (_popupHandledThisSession || App.IsLocked) return;
 
         var currentVer = AppInfo.Current.VersionString;
@@ -201,7 +201,7 @@ public sealed class AppUpdateCoordinator
             return;
         }
 
-        if (!_state.Online.IsConnected)
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
         {
             await hostPage.DisplayAlertAsync("Offline", "Connect to the internet to download the update.", "OK");
             return;

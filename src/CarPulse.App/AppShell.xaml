@@ -43,13 +43,6 @@
         <ShellContent Title="Reminders" Route="reminders_drawer" ContentTemplate="{DataTemplate views:RemindersPage}" />
     </FlyoutItem>
 
-    <FlyoutItem Title="Trip Log" Icon="nav_route.png" FlyoutDisplayOptions="AsSingleItem">
-        <ShellContent Title="Trip Log" Route="triplog_drawer" ContentTemplate="{DataTemplate views:TripLogPage}" />
-    </FlyoutItem>
-
-    <MenuItem Text="Add" IconImageSource="nav_add.png" Clicked="OnQuickAddClicked" />
-    <MenuItem Text="Mileage Log" IconImageSource="nav_fuel.png" Clicked="OnJumpFuelClicked" />
-
     <FlyoutItem Title="Statistics" Icon="nav_stats.png" FlyoutDisplayOptions="AsSingleItem">
         <ShellContent Title="Statistics" Route="stats_drawer" ContentTemplate="{DataTemplate views:StatsPage}" />
     </FlyoutItem>
@@ -57,14 +50,6 @@
     <FlyoutItem Title="Charts" Icon="nav_charts.png" FlyoutDisplayOptions="AsSingleItem">
         <ShellContent Title="Charts" Route="charts_drawer" ContentTemplate="{DataTemplate views:ChartsPage}" />
     </FlyoutItem>
-
-    <FlyoutItem Title="My Stations" Icon="nav_station.png" FlyoutDisplayOptions="AsSingleItem">
-        <ShellContent Title="My Stations" Route="stations_drawer" ContentTemplate="{DataTemplate views:MyStationsPage}" />
-    </FlyoutItem>
-
-    <MenuItem Text="Add Cost / Service" IconImageSource="nav_add.png" Clicked="OnAddCostClicked" />
-    <MenuItem Text="Cost / Service Log" IconImageSource="nav_service.png" Clicked="OnJumpServiceClicked" />
-    <MenuItem Text="Cost Stats" IconImageSource="nav_stats.png" Clicked="OnCostStatsClicked" />
 
     <FlyoutItem Title="Document Vault" Icon="nav_vault.png" FlyoutDisplayOptions="AsSingleItem">
         <ShellContent Title="Document Vault" Route="vault_drawer" ContentTemplate="{DataTemplate views:DocumentVaultPage}" />

@@ -192,4 +192,37 @@ public class CarPulseV31Tests
         Assert.DoesNotContain("<$>", html);
         Assert.Contains("&lt;$&gt;", html);
     }
+
+    [Fact]
+    public void ForwardEfficiency_UsesNextNewerOdoOverCurrentLiters_AndLeavesLatestEmpty()
+    {
+        var entries = new List<FuelEntry>
+        {
+            new() { Id = "a", TankNumber = 1, OccurredAtUtc = BaseTime, OdometerKm = 10000, VolumeLiters = 40 },
+            new() { Id = "b", TankNumber = 1, OccurredAtUtc = BaseTime.AddDays(10), OdometerKm = 10600, VolumeLiters = 30 },
+            new() { Id = "c", TankNumber = 1, OccurredAtUtc = BaseTime.AddDays(20), OdometerKm = 11050, VolumeLiters = 25 },
+            new() { Id = "t2_a", TankNumber = 2, OccurredAtUtc = BaseTime.AddDays(5), OdometerKm = 10200, VolumeLiters = 10 },
+            new() { Id = "t2_b", TankNumber = 2, OccurredAtUtc = BaseTime.AddDays(12), OdometerKm = 10450, VolumeLiters = 8 }
+        };
+
+        var fwd = FuelEfficiencyCalculator.ComputeForwardEfficiencyByEntryId(entries);
+        // Tank 1: A = (10600 - 10000) / 40 = 15, B = (11050 - 10600) / 30 = 15, C = latest (null)
+        Assert.Equal(15.0, fwd["a"].KmPerLiter!.Value, 4);
+        Assert.Equal(600.0, fwd["a"].DistanceKm!.Value, 2);
+        Assert.Equal(15.0, fwd["b"].KmPerLiter!.Value, 4);
+        Assert.Equal(450.0, fwd["b"].DistanceKm!.Value, 2);
+        Assert.True(fwd["c"].IsLatest);
+        Assert.Null(fwd["c"].KmPerLiter);
+
+        // Tank 2 computed independently: (10450 - 10200) / 10 = 25, t2_b = latest
+        Assert.Equal(25.0, fwd["t2_a"].KmPerLiter!.Value, 4);
+        Assert.True(fwd["t2_b"].IsLatest);
+
+        // Missed fill before next flags chain break without bogus FE
+        entries.Add(new FuelEntry { Id = "d", TankNumber = 1, OccurredAtUtc = BaseTime.AddDays(30), OdometerKm = 12000, VolumeLiters = 20, IsMissedFill = true });
+        var fwdMissed = FuelEfficiencyCalculator.ComputeForwardEfficiencyByEntryId(entries);
+        Assert.True(fwdMissed["c"].IsChainBreakBeforeNext);
+        Assert.Null(fwdMissed["c"].KmPerLiter);
+        Assert.True(fwdMissed["d"].IsLatest);
+    }
 }

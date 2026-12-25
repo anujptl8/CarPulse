@@ -13,8 +13,57 @@ public sealed class FuelEntryPreview
     public List<string> Warnings { get; init; } = [];
 }
 
+public sealed record ForwardFuelEfficiency(
+    double? KmPerLiter,
+    double? DistanceKm,
+    bool IsLatest,
+    bool IsChainBreakBeforeNext);
+
 public static class FuelEfficiencyCalculator
 {
+    /// <summary>
+    /// Computes forward-looking refill efficiency per tank:
+    /// (nextNewerOdo - currentOdo) / currentVolumeLiters.
+    /// The latest entry in each tank has no newer refill, so IsLatest is true and KmPerLiter is null.
+    /// </summary>
+    public static Dictionary<string, ForwardFuelEfficiency> ComputeForwardEfficiencyByEntryId(IEnumerable<FuelEntry> entries)
+    {
+        var result = new Dictionary<string, ForwardFuelEfficiency>(StringComparer.Ordinal);
+        foreach (var tankGroup in entries.GroupBy(e => e.TankNumber <= 0 ? 1 : e.TankNumber))
+        {
+            var ordered = tankGroup
+                .OrderBy(e => e.OccurredAtUtc)
+                .ThenBy(e => e.OdometerKm)
+                .ThenBy(e => e.CreatedAtUtc)
+                .ThenBy(e => e.Id, StringComparer.Ordinal)
+                .ToList();
+
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                var cur = ordered[i];
+                if (i == ordered.Count - 1)
+                {
+                    result[cur.Id] = new ForwardFuelEfficiency(null, null, IsLatest: true, IsChainBreakBeforeNext: false);
+                    continue;
+                }
+
+                var next = ordered[i + 1];
+                if (next.IsMissedFill)
+                {
+                    result[cur.Id] = new ForwardFuelEfficiency(null, null, IsLatest: false, IsChainBreakBeforeNext: true);
+                    continue;
+                }
+
+                var dist = next.OdometerKm - cur.OdometerKm;
+                if (dist > 0 && cur.VolumeLiters > 0)
+                    result[cur.Id] = new ForwardFuelEfficiency(dist / cur.VolumeLiters, dist, IsLatest: false, IsChainBreakBeforeNext: false);
+                else
+                    result[cur.Id] = new ForwardFuelEfficiency(null, null, IsLatest: false, IsChainBreakBeforeNext: false);
+            }
+        }
+        return result;
+    }
+
     public static List<FuelEntry> Recalculate(IEnumerable<FuelEntry> entries)
     {
         var all = entries.ToList();

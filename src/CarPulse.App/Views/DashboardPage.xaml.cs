@@ -34,7 +34,6 @@ public partial class DashboardPage : ContentPage
         {
             _subscribed = true;
             _state.DataChanged += OnDataChanged;
-            Connectivity.Current.ConnectivityChanged += OnConnectivityChanged;
         }
         PeriodBar.RefreshThemeColors();
         if (!_animatedOnce)
@@ -65,7 +64,6 @@ public partial class DashboardPage : ContentPage
         {
             _subscribed = false;
             _state.DataChanged -= OnDataChanged;
-            Connectivity.Current.ConnectivityChanged -= OnConnectivityChanged;
         }
         base.OnDisappearing();
     }
@@ -75,22 +73,10 @@ public partial class DashboardPage : ContentPage
         try { await LoadAsync(); } catch { }
     });
 
-    private void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e) =>
-        MainThread.BeginInvokeOnMainThread(UpdateConnectivityBadge);
-
-    private void UpdateConnectivityBadge()
-    {
-        var online = _state.Settings.EnableOnlineLookups && _state.Online.IsConnected;
-        ConnBadgeLabel.Text = online ? "● Online" : "● Offline";
-        ConnBadgeLabel.TextColor = online ? Color.FromArgb("#34D399") : Color.FromArgb("#94A3B8");
-        ConnBadge.Stroke = online ? Color.FromArgb("#34D399") : Color.FromArgb("#475569");
-    }
-
     private async Task LoadAsync()
     {
         try
         {
-            UpdateConnectivityBadge();
             var vehicle = await _state.EnsureActiveVehicleAsync();
             var settings = _state.Settings;
             var cur = settings.CurrencySymbol;

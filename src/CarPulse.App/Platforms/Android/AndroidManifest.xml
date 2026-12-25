@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 	<application android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:label="Car Pulse" android:supportsRtl="true" android:usesCleartextTraffic="false"></application>
-	<!-- Required only for optional on-demand online VIN lookup when connected; app runs 100% offline. -->
+	<!-- Required for hourly GitHub update checks and in-app APK downloads. -->
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="android.permission.INTERNET" />
 	<!-- Required only when user enables Biometric App Lock (fingerprint / device PIN). -->

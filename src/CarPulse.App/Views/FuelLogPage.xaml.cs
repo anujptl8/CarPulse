@@ -190,6 +190,8 @@ public partial class FuelLogPage : ContentPage
             });
         }
 
+        var forwardEffMap = FuelEfficiencyCalculator.ComputeForwardEfficiencyByEntryId(allEntries);
+
         _items.Clear();
         var decFmt = settings.ShowThreeDecimals ? "0.###" : "0.##";
         string lastMonth = string.Empty;
@@ -204,11 +206,28 @@ public partial class FuelLogPage : ContentPage
             var vol = UnitConverter.FromLiters(e.VolumeLiters, settings.VolumeUnit);
             var price = UnitConverter.ConvertPricePerLiterToDisplay(e.PricePerLiter, settings.VolumeUnit);
 
+            forwardEffMap.TryGetValue(e.Id, out var fwd);
             string badge; Color bg;
-            if (e.IsChainBreak) { badge = "Missed fill · reset"; bg = Color.FromArgb("#D97706"); }
-            else if (e.IsEfficiencyPending) { badge = "Partially filled"; bg = Color.FromArgb("#475569"); }
-            else if (e.ComputedKmPerLiter.HasValue) { badge = UnitConverter.FormatEfficiency(e.ComputedKmPerLiter, settings.EfficiencyUnit, settings.ShowThreeDecimals); bg = Color.FromArgb("#0D9488"); }
-            else { badge = "Baseline full"; bg = Color.FromArgb("#0284C7"); }
+            if (fwd == null || fwd.IsLatest)
+            {
+                badge = "Latest fill";
+                bg = Color.FromArgb("#475569");
+            }
+            else if (fwd.IsChainBreakBeforeNext)
+            {
+                badge = "Missed next fill";
+                bg = Color.FromArgb("#D97706");
+            }
+            else if (fwd.KmPerLiter.HasValue)
+            {
+                badge = UnitConverter.FormatEfficiency(fwd.KmPerLiter, settings.EfficiencyUnit, settings.ShowThreeDecimals);
+                bg = Color.FromArgb("#0D9488");
+            }
+            else
+            {
+                badge = "—";
+                bg = Color.FromArgb("#475569");
+            }
 
             var metaParts = new List<string>();
             if (vehicle.IsBiFuel) metaParts.Add($"Tank {e.TankNumber}");
@@ -217,11 +236,9 @@ public partial class FuelLogPage : ContentPage
             if (!string.IsNullOrWhiteSpace(e.DrivingTags)) metaParts.Add(e.DrivingTags);
             if (!string.IsNullOrWhiteSpace(e.Notes)) metaParts.Add(e.Notes);
 
-            var distText = e.ComputedSpanDistanceKm.HasValue
-                ? $"Span +{UnitConverter.FromKm(e.ComputedSpanDistanceKm.Value, settings.DistanceUnit):0.#} {dLabel}"
-                : e.ComputedDistanceKm.HasValue
-                    ? $"+{UnitConverter.FromKm(e.ComputedDistanceKm.Value, settings.DistanceUnit):0.#} {dLabel}"
-                    : string.Empty;
+            var distText = fwd?.DistanceKm is > 0
+                ? $"→ +{UnitConverter.FromKm(fwd.DistanceKm.Value, settings.DistanceUnit):0.#} {dLabel}"
+                : string.Empty;
 
             _items.Add(new FuelListItem
             {

@@ -10,16 +10,11 @@
             <ScrollView>
                 <VerticalStackLayout x:Name="RootStack" Padding="14,10,14,96" Spacing="12">
 
-                    <!-- Vehicle + Connection Header -->
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <VerticalStackLayout Spacing="1">
-                            <Label x:Name="VehicleNameLabel" Text="My Car" FontFamily="OpenSansSemibold" FontSize="24" />
-                            <Label x:Name="VehicleSubtitleLabel" Text="Tap ☰ → Vehicles to manage" Style="{StaticResource MutedLabel}" />
-                        </VerticalStackLayout>
-                        <Border x:Name="ConnBadge" Grid.Column="1" VerticalOptions="Center" StrokeShape="RoundRectangle 12" Padding="10,4" StrokeThickness="1">
-                            <Label x:Name="ConnBadgeLabel" Text="● Offline" FontSize="11" FontFamily="OpenSansSemibold" />
-                        </Border>
-                    </Grid>
+                    <!-- Vehicle Header -->
+                    <VerticalStackLayout Spacing="1">
+                        <Label x:Name="VehicleNameLabel" Text="My Car" FontFamily="OpenSansSemibold" FontSize="24" />
+                        <Label x:Name="VehicleSubtitleLabel" Text="Tap ☰ → Vehicles to manage" Style="{StaticResource MutedLabel}" />
+                    </VerticalStackLayout>
 
                     <!-- Animated Stretching Period Toggle (1M / 3M / 6M / 1Y / All) -->
                     <controls:PeriodToggleBar x:Name="PeriodBar" PeriodChanged="OnPeriodChanged" />

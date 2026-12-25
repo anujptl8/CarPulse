@@ -43,9 +43,6 @@ public sealed class QuickAddSheet : ContentPage
         itemsStack.Add(BuildRow("nav_reminders.png", "Add reminder", "Due by odometer and/or date", Color.FromArgb("#F59E0B"), textCol, async () =>
             await SelectRouteAsync(nameof(RemindersPage))));
 
-        itemsStack.Add(BuildRow("nav_route.png", "Record trip", "Offline manual or timed trip log", Color.FromArgb("#A78BFA"), textCol, async () =>
-            await SelectRouteAsync(nameof(TripLogPage))));
-
         itemsStack.Add(new BoxView { HeightRequest = 1, Color = divCol, Margin = new Thickness(0, 6) });
 
         var cancelBtn = new Button

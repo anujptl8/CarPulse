@@ -20,7 +20,7 @@ public sealed class AvailableUpdate
 public static class AppUpdateChecker
 {
     public const string ReleasesApiUrl = "https://api.github.com/repos/anujptl8/CarPulse/releases?per_page=20";
-    public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(24);
+    public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(1);
 
     public static Version? ParseVersion(string? raw)
     {
@@ -51,8 +51,19 @@ public static class AppUpdateChecker
         return cur != null && cand != null && cand > cur;
     }
 
-    public static bool ShouldCheckNow(DateTime? lastCheckedUtc, DateTime nowUtc) =>
-        !lastCheckedUtc.HasValue || (nowUtc - lastCheckedUtc.Value) >= CheckInterval;
+    public static bool ShouldCheckNow(DateTime? lastCheckedUtc, DateTime nowUtc)
+    {
+        if (!lastCheckedUtc.HasValue) return true;
+        var lastUtc = lastCheckedUtc.Value.ToUniversalTime();
+        var curUtc = nowUtc.ToUniversalTime();
+        if (curUtc < lastUtc) return true;
+        var lastLocal = lastUtc.ToLocalTime();
+        var curLocal = curUtc.ToLocalTime();
+        return lastLocal.Year != curLocal.Year ||
+               lastLocal.Month != curLocal.Month ||
+               lastLocal.Day != curLocal.Day ||
+               lastLocal.Hour != curLocal.Hour;
+    }
 
     public static bool ShouldShowPopup(AvailableUpdate? update, bool popupPostponed, string currentVersion) =>
         update != null && !popupPostponed && IsNewerVersion(currentVersion, update.LatestVersion);

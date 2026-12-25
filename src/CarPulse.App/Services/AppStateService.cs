@@ -16,7 +16,6 @@ public sealed class AppStateService
 
     public CarPulseDatabase Database { get; }
     public SettingsStore SettingsStore { get; }
-    public OnlineInfoService Online { get; }
     public AttachmentStore Attachments { get; }
 
     public AppSettings Settings { get; private set; }
@@ -27,12 +26,10 @@ public sealed class AppStateService
     public AppStateService(
         CarPulseDatabase database,
         SettingsStore settingsStore,
-        OnlineInfoService online,
         AttachmentStore attachments)
     {
         Database = database;
         SettingsStore = settingsStore;
-        Online = online;
         Attachments = attachments;
         Settings = settingsStore.Load();
     }

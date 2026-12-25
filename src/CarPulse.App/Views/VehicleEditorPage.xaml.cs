@@ -133,33 +133,6 @@ public partial class VehicleEditorPage : ContentPage
         if (has) VehiclePhotoPreview.Source = ImageSource.FromFile(_photoPath);
     }
 
-    private async void OnLookupVinClicked(object? sender, EventArgs e)
-    {
-        VinLookupBtn.IsEnabled = false;
-        VinStatusLabel.IsVisible = true;
-        VinStatusLabel.Text = "Checking VIN online...";
-        VinStatusLabel.TextColor = Color.FromArgb("#94A3B8");
-        try
-        {
-            var res = await _state.Online.DecodeVinAsync(VinEntry.Text ?? string.Empty, _state.Settings.EnableOnlineLookups);
-            VinStatusLabel.Text = res.Message;
-            VinStatusLabel.TextColor = res.Success ? Color.FromArgb("#22C55E") : Color.FromArgb("#F59E0B");
-            if (res.Success)
-            {
-                if (!string.IsNullOrWhiteSpace(res.Make)) MakeEntry.Text = res.Make;
-                if (!string.IsNullOrWhiteSpace(res.Model)) ModelEntry.Text = res.Model;
-                if (res.Year.HasValue) YearEntry.Text = res.Year.Value.ToString();
-                if (res.FuelType.HasValue) FuelPicker.SelectedIndex = (int)res.FuelType.Value;
-                if (string.IsNullOrWhiteSpace(NameEntry.Text) && !string.IsNullOrWhiteSpace(res.Model))
-                    NameEntry.Text = res.Model;
-            }
-        }
-        finally
-        {
-            VinLookupBtn.IsEnabled = true;
-        }
-    }
-
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
         if (_isSaving) return;

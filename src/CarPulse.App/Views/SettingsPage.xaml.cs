@@ -41,7 +41,7 @@ public partial class SettingsPage : ContentPage
         }
         else
         {
-            _ = _updater.CheckDailyAsync();
+            _ = _updater.CheckHourlyAsync();
         }
     }
 
@@ -144,14 +144,8 @@ public partial class SettingsPage : ContentPage
             NotificationsSwitch.IsToggled = s.NotificationsEnabled;
             AutoBackupSwitch.IsToggled = s.AutoBackupEnabled;
             AutoBackupStatusLabel.Text = string.IsNullOrWhiteSpace(s.LastAutoBackupText)
-                ? "Mirrors rotating JSON backups into Documents/CarPulse/backups/."
+                ? "Saves rotating JSON backups in Documents/CarPulse/backups/."
                 : $"Last backup: {s.LastAutoBackupText}";
-            OnlineSwitch.IsToggled = s.EnableOnlineLookups;
-
-            var online = s.EnableOnlineLookups && _state.Online.IsConnected;
-            NetworkStatusLabel.Text = online
-                ? "Online — on-demand VIN lookup available (no ads, tracking, or sync)."
-                : "Offline — all features work locally; VIN lookup waits for internet.";
 
             var androidVer = global::Android.OS.Build.VERSION.Release ?? "16";
             var sdk = (int)global::Android.OS.Build.VERSION.SdkInt;
@@ -193,7 +187,6 @@ public partial class SettingsPage : ContentPage
             RemKmEntry.Text = UnitConverter.FromKm(s.ReminderDueSoonKm, s.DistanceUnit).ToString("0");
             _loadingPrefs = false;
         }
-        s.EnableOnlineLookups = OnlineSwitch.IsToggled;
         s.AutoBackupEnabled = AutoBackupSwitch.IsToggled;
         _state.SaveSettings(s, scheduleNotifications: false, triggerSync: true, triggerAutoBackup: false);
     }
