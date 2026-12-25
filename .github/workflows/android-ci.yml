@@ -121,12 +121,12 @@ jobs:
           set -euo pipefail
           if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PASS:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASS:-}" ]; then
             KEYSTORE_FILE="$RUNNER_TEMP/carpulse-release.keystore"
-            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_FILE"
+            printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
             echo "enabled=true" >> "$GITHUB_OUTPUT"
             echo "path=$KEYSTORE_FILE" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Release keystore secrets not set; building with default Android debug keystore."
+            echo "::warning::Release keystore secrets not set; building with an ephemeral Android debug keystore (in-place updates across CI runs will fail)."
           fi
 
       - name: Build Release APK
@@ -192,6 +192,10 @@ jobs:
           (cd artifacts && sha256sum "$(basename "$APK_OUT")" > "$(basename "$APK_OUT").sha256")
           ls -lh artifacts
           cat "artifacts/$(basename "$APK_OUT").sha256"
+          APKSIGNER="$ANDROID_SDK_PATH/build-tools/${ANDROID_BUILD_TOOLS}/apksigner"
+          if [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK_OUT" | grep -E "certificate (DN|SHA-256)" || true
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
