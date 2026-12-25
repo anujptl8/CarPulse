@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.5.1
+
+- **One clean release per update:** Stopped creating duplicate builds and extra "latest" releases. Each new version now publishes once with its own download and notes.
+
 ## v3.5
 
 - **Cleaner menu:** Removed duplicate shortcuts and unused options (Trip Log, My Stations, VIN lookup, and the Online/Offline switch).
