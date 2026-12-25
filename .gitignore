@@ -1,0 +1,36 @@
+# .NET / MAUI build outputs
+bin/
+obj/
+artifacts/
+*.apk
+*.aab
+*.idsig
+*.nupkg
+
+# Signing keys and secrets
+*.keystore
+*.jks
+*.pfx
+*.snk
+*.key
+*.pem
+local.properties
+
+# Test and coverage outputs
+TestResults/
+*.trx
+coverage*/
+
+# IDEs and editors
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+*.swp
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

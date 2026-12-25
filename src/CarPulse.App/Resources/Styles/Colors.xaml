@@ -1,0 +1,57 @@
+﻿<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <!-- Car Pulse v3 — Modern Obsidian / Electric Teal Palette -->
+    <Color x:Key="Primary">#0D9488</Color>
+    <Color x:Key="PrimaryDark">#00D4B6</Color>
+    <Color x:Key="PrimarySoftLight">#D5F7F2</Color>
+    <Color x:Key="PrimarySoftDark">#0C2F30</Color>
+    <Color x:Key="AccentBlue">#0284C7</Color>
+    <Color x:Key="AccentBlueDark">#38BDF8</Color>
+    <Color x:Key="AccentIndigo">#4F46E5</Color>
+    <Color x:Key="AccentIndigoDark">#818CF8</Color>
+
+    <Color x:Key="Success">#10B981</Color>
+    <Color x:Key="SuccessDark">#34D399</Color>
+    <Color x:Key="Warning">#D97706</Color>
+    <Color x:Key="WarningDark">#FBBF24</Color>
+    <Color x:Key="Danger">#E11D48</Color>
+    <Color x:Key="DangerDark">#FB7185</Color>
+
+    <!-- Surfaces & Neutrals -->
+    <Color x:Key="BgLight">#F3F7FC</Color>
+    <Color x:Key="BgDark">#070C17</Color>
+    <Color x:Key="CardLight">#FFFFFF</Color>
+    <Color x:Key="CardDark">#101829</Color>
+    <Color x:Key="CardAltLight">#F7FAFF</Color>
+    <Color x:Key="CardAltDark">#172338</Color>
+    <Color x:Key="BorderLight">#DCE5F2</Color>
+    <Color x:Key="BorderDark">#22324C</Color>
+
+    <Color x:Key="TextPrimaryLight">#0B1324</Color>
+    <Color x:Key="TextPrimaryDark">#F8FAFC</Color>
+    <Color x:Key="TextSecondaryLight">#475569</Color>
+    <Color x:Key="TextSecondaryDark">#94A3B8</Color>
+    <Color x:Key="TextMutedLight">#64748B</Color>
+    <Color x:Key="TextMutedDark">#64748B</Color>
+
+    <Color x:Key="White">White</Color>
+    <Color x:Key="Black">Black</Color>
+    <Color x:Key="Gray200">#CBD5E1</Color>
+    <Color x:Key="Gray500">#64748B</Color>
+    <Color x:Key="Gray600">#475569</Color>
+    <Color x:Key="Gray900">#0F172A</Color>
+
+    <!-- Modern Hero Card Gradients -->
+    <LinearGradientBrush x:Key="HeroGradientDark" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#0B3B3C" Offset="0.0" />
+        <GradientStop Color="#10213D" Offset="0.55" />
+        <GradientStop Color="#1B1D45" Offset="1.0" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="HeroGradientLight" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#0D9488" Offset="0.0" />
+        <GradientStop Color="#0284C7" Offset="1.0" />
+    </LinearGradientBrush>
+</ResourceDictionary>

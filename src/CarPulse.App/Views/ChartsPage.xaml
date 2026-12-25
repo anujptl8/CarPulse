@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:CarPulse.App.Controls"
+             x:Class="CarPulse.App.Views.ChartsPage"
+             Title="Charts">
+
+    <ScrollView>
+        <VerticalStackLayout x:Name="RootStack" Padding="14,10,14,28" Spacing="12">
+
+            <!-- Tab selector -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button x:Name="BtnFuelTab" Text="FUEL CHARTS" FontSize="12" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnTabClicked" CommandParameter="0" />
+                <Button x:Name="BtnCostTab" Grid.Column="1" Text="COST CHARTS" FontSize="12" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnTabClicked" CommandParameter="1" />
+            </Grid>
+
+            <!-- Animated Stretching Period Toggle (1M / 3M / 6M / 1Y / All) -->
+            <controls:PeriodToggleBar x:Name="PeriodBar" PeriodChanged="OnPeriodChanged" />
+
+            <!-- FUEL CHARTS -->
+            <VerticalStackLayout x:Name="FuelChartsStack" Spacing="12">
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label x:Name="EffTitle" Text="Efficiency Trend" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="EffView" HeightRequest="185" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label x:Name="PriceTitle" Text="Fuel Price Trend" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="PriceView" HeightRequest="175" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label x:Name="DistTitle" Text="Monthly Distance Driven (6M)" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="DistView" HeightRequest="175" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- COST CHARTS -->
+            <VerticalStackLayout x:Name="CostChartsStack" Spacing="12" IsVisible="False">
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Monthly Spend (6M)" Style="{StaticResource SectionTitle}" />
+                            <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
+                                <Label Text="● Fuel" FontSize="10" TextColor="#00D4B6" />
+                                <Label Text="● Service" FontSize="10" TextColor="#38BDF8" />
+                                <Label Text="● Other" FontSize="10" TextColor="#F59E0B" />
+                            </HorizontalStackLayout>
+                        </Grid>
+                        <GraphicsView x:Name="SpendView" HeightRequest="190" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Spending by Category" Style="{StaticResource SectionTitle}" />
+                        <GraphicsView x:Name="CategoryView" HeightRequest="260" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

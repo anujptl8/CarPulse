@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.CalculatorPage"
+             Title="Trip Calculator">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="14,12,14,28" Spacing="12">
+
+            <!-- Mode Selector -->
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                <Button x:Name="BtnTripCost" Text="Trip Cost" FontSize="12" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnModeClicked" CommandParameter="0" />
+                <Button x:Name="BtnRange" Grid.Column="1" Text="Max Range" FontSize="12" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnModeClicked" CommandParameter="1" />
+                <Button x:Name="BtnQuickEff" Grid.Column="2" Text="Efficiency" FontSize="12" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnModeClicked" CommandParameter="2" />
+            </Grid>
+
+            <!-- Inputs Card -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="12">
+                    <VerticalStackLayout x:Name="Field1Group" Spacing="4">
+                        <Label x:Name="Field1Label" Text="Distance (km)" Style="{StaticResource MutedLabel}" />
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="Field1Entry" Keyboard="Numeric" Placeholder="100" Text="100" TextChanged="OnInputChanged" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="Field2Group" Spacing="4">
+                        <Label x:Name="Field2Label" Text="Price per L (₹)" Style="{StaticResource MutedLabel}" />
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="Field2Entry" Keyboard="Numeric" Placeholder="98.00" TextChanged="OnInputChanged" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="Field3Group" Spacing="4">
+                        <Label x:Name="Field3Label" Text="Fuel Consumption (km/L)" Style="{StaticResource MutedLabel}" />
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="Field3Entry" Keyboard="Numeric" Placeholder="15.0" TextChanged="OnInputChanged" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <Label x:Name="PrefillHint" Text="" Style="{StaticResource MutedLabel}" FontSize="11" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Result Card -->
+            <Border Style="{StaticResource Card}" BackgroundColor="{AppThemeBinding Light={StaticResource PrimarySoftLight}, Dark={StaticResource PrimarySoftDark}}" Stroke="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}">
+                <VerticalStackLayout Spacing="6">
+                    <Label x:Name="ResultTitleLabel" Text="ESTIMATED TRIP COST" FontSize="11" FontFamily="OpenSansSemibold" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+                    <Label x:Name="ResultMainLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="32" />
+                    <Label x:Name="ResultSubLabel" Text="Enter values above to calculate" Style="{StaticResource MutedLabel}" FontSize="13" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Quick Distance Chips (Trip Cost mode) -->
+            <HorizontalStackLayout x:Name="QuickDistStack" Spacing="8">
+                <Button Text="50" Style="{StaticResource SecondaryButton}" Padding="14,6" MinimumHeightRequest="34" Clicked="OnQuickPresetClicked" CommandParameter="50" />
+                <Button Text="100" Style="{StaticResource SecondaryButton}" Padding="14,6" MinimumHeightRequest="34" Clicked="OnQuickPresetClicked" CommandParameter="100" />
+                <Button Text="250" Style="{StaticResource SecondaryButton}" Padding="14,6" MinimumHeightRequest="34" Clicked="OnQuickPresetClicked" CommandParameter="250" />
+                <Button Text="500" Style="{StaticResource SecondaryButton}" Padding="14,6" MinimumHeightRequest="34" Clicked="OnQuickPresetClicked" CommandParameter="500" />
+            </HorizontalStackLayout>
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

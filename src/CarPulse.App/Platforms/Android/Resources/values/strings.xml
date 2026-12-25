@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_fuel_short">Refuel</string>
+    <string name="shortcut_fuel_long">Log Fuel Refill</string>
+    <string name="shortcut_service_short">Service</string>
+    <string name="shortcut_service_long">Add Service or Part</string>
+    <string name="widget_description">Car Pulse quick efficiency and + Refuel card</string>
+</resources>

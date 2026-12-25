@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.ExpenseEditorPage"
+             Title="Add Service / Part">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="14,10,14,28" Spacing="12">
+
+            <!-- Group & Category -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Type &amp; Category" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                        <Button x:Name="BtnService" Text="Service" FontSize="12" MinimumHeightRequest="38" Clicked="OnGroupClicked" CommandParameter="0" />
+                        <Button x:Name="BtnPart" Grid.Column="1" Text="Part" FontSize="12" MinimumHeightRequest="38" Clicked="OnGroupClicked" CommandParameter="1" />
+                        <Button x:Name="BtnOther" Grid.Column="2" Text="Other" FontSize="12" MinimumHeightRequest="38" Clicked="OnGroupClicked" CommandParameter="2" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}">
+                            <Picker x:Name="CategoryPicker" Title="Choose category" />
+                        </Border>
+                        <Button Grid.Column="1" Text="+ New" Style="{StaticResource SecondaryButton}" Padding="10,6" Clicked="OnAddCategoryClicked" />
+                    </Grid>
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Title / What was done" Style="{StaticResource MutedLabel}" />
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="TitleEntry" Placeholder="e.g. Synthetic oil change, Front brake pads" />
+                        </Border>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Cost Breakdown -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Cost" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label x:Name="PartsCostLabel" Text="Parts (optional)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="PartsCostEntry" Keyboard="Numeric" Placeholder="0" TextChanged="OnBreakdownChanged" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label x:Name="LaborCostLabel" Text="Labor (optional)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="LaborCostEntry" Keyboard="Numeric" Placeholder="0" TextChanged="OnBreakdownChanged" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+                    <VerticalStackLayout Spacing="4">
+                        <Label x:Name="TotalCostLabel" Text="Total Cost (₹)" Style="{StaticResource MutedLabel}" />
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="TotalCostEntry" Keyboard="Numeric" Placeholder="0.00" />
+                        </Border>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Date, Odometer, Vendor -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Date" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <DatePicker x:Name="DatePickerCtrl" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label x:Name="OdoLabel" Text="Odometer (km)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="OdometerEntry" Keyboard="Numeric" Placeholder="optional" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Garage / Vendor" Style="{StaticResource MutedLabel}" />
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="VendorEntry" Placeholder="e.g. Authorized Service, Local Mechanic" />
+                        </Border>
+                        <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                            <HorizontalStackLayout x:Name="VendorChipsStack" Spacing="6" />
+                        </ScrollView>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Part Details & Warranty (shown for Part group) -->
+            <Border x:Name="PartDetailsCard" Style="{StaticResource Card}" IsVisible="False">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Part &amp; Warranty Details (optional)" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Brand" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="PartBrandEntry" Placeholder="e.g. Bosch, Amaron" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="Part #" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="PartNumberEntry" Placeholder="optional" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Has Warranty Date?" Style="{StaticResource MutedLabel}" />
+                            <Switch x:Name="WarrantySwitch" Toggled="OnWarrantyToggled" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label x:Name="WarrantyKmLabel" Text="Warranty Odo (km)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="WarrantyKmEntry" Keyboard="Numeric" Placeholder="optional" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Border x:Name="WarrantyDateBox" Style="{StaticResource InputBox}" IsVisible="False">
+                        <DatePicker x:Name="WarrantyDatePicker" />
+                    </Border>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Inline Next Reminder -->
+            <Border x:Name="ReminderCard" Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout>
+                            <Label Text="Set Next Reminder" FontFamily="OpenSansSemibold" />
+                            <Label Text="Get reminded by distance and/or months" Style="{StaticResource MutedLabel}" FontSize="11" />
+                        </VerticalStackLayout>
+                        <Switch x:Name="ReminderSwitch" Grid.Column="1" Toggled="OnReminderToggled" />
+                    </Grid>
+                    <Grid x:Name="ReminderInputsGrid" ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="False">
+                        <VerticalStackLayout Spacing="4">
+                            <Label x:Name="RemKmLabel" Text="Every (km)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="RemKmEntry" Keyboard="Numeric" Placeholder="e.g. 10000" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="Every (months)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="RemMonthsEntry" Keyboard="Numeric" Placeholder="e.g. 12" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Receipt & Notes -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Invoice Photo &amp; Notes" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Button Text="Pick Receipt / Invoice Photo" Style="{StaticResource SecondaryButton}" Clicked="OnPickReceiptClicked" />
+                        <Button x:Name="RemoveReceiptBtn" Grid.Column="1" Text="Remove" Style="{StaticResource SecondaryButton}" IsVisible="False" Clicked="OnRemoveReceiptClicked" />
+                    </Grid>
+                    <Image x:Name="ReceiptPreview" HeightRequest="140" Aspect="AspectFit" IsVisible="False" />
+                    <Border Style="{StaticResource InputBox}">
+                        <Editor x:Name="NotesEditor" Placeholder="Mechanic notes, invoice number, observations..." />
+                    </Border>
+                </VerticalStackLayout>
+            </Border>
+
+            <Button Text="Save Record" Clicked="OnSaveClicked" />
+            <Button x:Name="DeleteBtn" Text="Delete Record" Style="{StaticResource DangerButton}" IsVisible="False" Clicked="OnDeleteClicked" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

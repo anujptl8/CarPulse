@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="CarPulse.App.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:CarPulse.App.Views"
+    Title="Car Pulse"
+    Shell.FlyoutBehavior="Flyout"
+    FlyoutBackgroundColor="{AppThemeBinding Light={StaticResource CardLight}, Dark=#0B1220}">
+
+    <Shell.FlyoutHeader>
+        <Grid Padding="18,38,18,18" ColumnDefinitions="Auto,*" ColumnSpacing="12" Background="{AppThemeBinding Light={StaticResource HeroGradientLight}, Dark={StaticResource HeroGradientDark}}">
+            <Border WidthRequest="44" HeightRequest="44" StrokeShape="RoundRectangle 14" BackgroundColor="#22FFFFFF" Stroke="#44FFFFFF" StrokeThickness="1" VerticalOptions="Center">
+                <Label Text="♥" FontSize="21" TextColor="#00E5C4" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+            </Border>
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                <Label Text="Car Pulse" FontFamily="OpenSansSemibold" FontSize="21" TextColor="White" />
+                <Label x:Name="FlyoutSubtitle" Text="Offline Vehicle Log" TextColor="#CBD5E1" FontSize="12" />
+            </VerticalStackLayout>
+        </Grid>
+    </Shell.FlyoutHeader>
+
+    <!-- Primary 5-Tab Workspace -->
+    <FlyoutItem x:Name="MainTabsItem" Title="Home" Route="main_tabs" Icon="nav_home.png" FlyoutDisplayOptions="AsSingleItem">
+        <Tab x:Name="HomeTab" Title="Home" Route="tab_home" Icon="nav_home.png">
+            <ShellContent Title="Car Pulse" Route="dashboard" ContentTemplate="{DataTemplate views:DashboardPage}" />
+        </Tab>
+        <Tab x:Name="TimelineTab" Title="Timeline" Route="tab_timeline" Icon="nav_timeline.png">
+            <ShellContent Title="Timeline" Route="timeline" ContentTemplate="{DataTemplate views:TimelinePage}" />
+        </Tab>
+        <Tab x:Name="FuelTab" Title="Fuel" Route="tab_fuel" Icon="nav_fuel.png">
+            <ShellContent Title="Fuel Log" Route="fuel" ContentTemplate="{DataTemplate views:FuelLogPage}" />
+        </Tab>
+        <Tab x:Name="ServiceTab" Title="Service" Route="tab_service" Icon="nav_service.png">
+            <ShellContent Title="Service &amp; Parts" Route="service" ContentTemplate="{DataTemplate views:ServiceLogPage}" />
+        </Tab>
+        <Tab x:Name="CalcTab" Title="Calc" Route="tab_calc" Icon="nav_calc.png">
+            <ShellContent Title="Trip Calculator" Route="calculator" ContentTemplate="{DataTemplate views:CalculatorPage}" />
+        </Tab>
+    </FlyoutItem>
+
+    <FlyoutItem Title="Reminders" Icon="nav_reminders.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Reminders" Route="reminders_drawer" ContentTemplate="{DataTemplate views:RemindersPage}" />
+    </FlyoutItem>
+
+    <FlyoutItem Title="Trip Log" Icon="nav_route.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Trip Log" Route="triplog_drawer" ContentTemplate="{DataTemplate views:TripLogPage}" />
+    </FlyoutItem>
+
+    <MenuItem Text="Add" IconImageSource="nav_add.png" Clicked="OnQuickAddClicked" />
+    <MenuItem Text="Mileage Log" IconImageSource="nav_fuel.png" Clicked="OnJumpFuelClicked" />
+
+    <FlyoutItem Title="Statistics" Icon="nav_stats.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Statistics" Route="stats_drawer" ContentTemplate="{DataTemplate views:StatsPage}" />
+    </FlyoutItem>
+
+    <FlyoutItem Title="Charts" Icon="nav_charts.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Charts" Route="charts_drawer" ContentTemplate="{DataTemplate views:ChartsPage}" />
+    </FlyoutItem>
+
+    <FlyoutItem Title="My Stations" Icon="nav_station.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="My Stations" Route="stations_drawer" ContentTemplate="{DataTemplate views:MyStationsPage}" />
+    </FlyoutItem>
+
+    <MenuItem Text="Add Cost / Service" IconImageSource="nav_add.png" Clicked="OnAddCostClicked" />
+    <MenuItem Text="Cost / Service Log" IconImageSource="nav_service.png" Clicked="OnJumpServiceClicked" />
+    <MenuItem Text="Cost Stats" IconImageSource="nav_stats.png" Clicked="OnCostStatsClicked" />
+
+    <FlyoutItem Title="Document Vault" Icon="nav_vault.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Document Vault" Route="vault_drawer" ContentTemplate="{DataTemplate views:DocumentVaultPage}" />
+    </FlyoutItem>
+
+    <FlyoutItem Title="Vehicle Specs" Icon="nav_specs.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Vehicle Specs" Route="specs_drawer" ContentTemplate="{DataTemplate views:VehicleSpecsPage}" />
+    </FlyoutItem>
+
+    <FlyoutItem Title="Tyre Tracker" Icon="nav_tyre.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Tyre Tracker" Route="tyres_drawer" ContentTemplate="{DataTemplate views:TyreTrackerPage}" />
+    </FlyoutItem>
+
+    <FlyoutItem Title="Vehicles" Icon="nav_vehicles.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Vehicles" Route="vehicles_drawer" ContentTemplate="{DataTemplate views:VehiclesPage}" />
+    </FlyoutItem>
+
+    <FlyoutItem Title="Settings" Icon="nav_settings.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Settings" Route="settings_drawer" ContentTemplate="{DataTemplate views:SettingsPage}" />
+    </FlyoutItem>
+
+</Shell>

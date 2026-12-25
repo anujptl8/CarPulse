@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CarPulse.App/CarPulse.App.csproj" />
+    <Project Path="src/CarPulse.Core/CarPulse.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CarPulse.Core.Tests/CarPulse.Core.Tests.csproj" />
+  </Folder>
+</Solution>

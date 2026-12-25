@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:CarPulse.App.ViewModels"
+             x:Class="CarPulse.App.Views.TimelinePage"
+             Title="Timeline">
+
+    <Grid>
+        <Grid RowDefinitions="Auto,Auto,*" Padding="14,10,14,0" RowSpacing="10">
+
+        <Border Style="{StaticResource InputBox}" Padding="6,0">
+            <SearchBar x:Name="SearchInput" Placeholder="Search stations, parts, mechanics, notes..." TextChanged="OnSearchChanged" />
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="4">
+            <Button x:Name="BtnAll" Text="All" FontSize="11" Padding="4,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="All" />
+            <Button x:Name="BtnFuel" Grid.Column="1" Text="Fuel" FontSize="11" Padding="4,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Fuel" />
+            <Button x:Name="BtnService" Grid.Column="2" Text="Service" FontSize="11" Padding="4,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Service" />
+            <Button x:Name="BtnPart" Grid.Column="3" Text="Parts" FontSize="11" Padding="4,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Part" />
+            <Button x:Name="BtnOther" Grid.Column="4" Text="Other" FontSize="11" Padding="4,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Other" />
+        </Grid>
+
+        <CollectionView x:Name="FeedList" Grid.Row="2" SelectionMode="Single" SelectionChanged="OnSelectionChanged">
+            <CollectionView.Footer>
+                <BoxView HeightRequest="84" Color="Transparent" />
+            </CollectionView.Footer>
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Padding="24,60" Spacing="8" HorizontalOptions="Center">
+                    <Label Text="🕒" FontSize="38" HorizontalTextAlignment="Center" />
+                    <Label Text="Nothing in your timeline yet" FontFamily="OpenSansSemibold" FontSize="16" HorizontalTextAlignment="Center" />
+                    <Label Text="Every fuel refill, part change, service, and expense appears here in chronological order." Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:TimelineListItem">
+                    <VerticalStackLayout Spacing="0">
+                        <!-- Month Node Header -->
+                        <Grid ColumnDefinitions="36,*" ColumnSpacing="10" IsVisible="{Binding HasMonthHeader}" Margin="0,8,0,4">
+                            <Grid>
+                                <BoxView WidthRequest="2" Color="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource PrimaryDark}}" HorizontalOptions="Center" VerticalOptions="Fill" />
+                                <BoxView WidthRequest="12" HeightRequest="12" CornerRadius="6" Color="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Grid>
+                            <Label Grid.Column="1" Text="{Binding MonthHeader}" FontFamily="OpenSansSemibold" FontSize="13" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" VerticalOptions="Center" />
+                        </Grid>
+                        <!-- Timeline Rail + Event Row -->
+                        <Grid ColumnDefinitions="36,*" ColumnSpacing="10">
+                            <Grid>
+                                <BoxView WidthRequest="2" Color="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}" HorizontalOptions="Center" VerticalOptions="Fill" />
+                                <Border BackgroundColor="{Binding AccentColor}" StrokeThickness="0" StrokeShape="RoundRectangle 18" WidthRequest="36" HeightRequest="36" HorizontalOptions="Center" VerticalOptions="Center">
+                                    <Label Text="{Binding IconGlyph}" FontSize="17" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" TextColor="White" />
+                                </Border>
+                            </Grid>
+                            <Border Grid.Column="1" Style="{StaticResource Card}" Margin="0,4,0,6" Padding="12">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                        <Label Text="{Binding Title}" FontFamily="OpenSansSemibold" FontSize="14" LineBreakMode="TailTruncation" />
+                                        <Label Text="{Binding Subtitle}" Style="{StaticResource MutedLabel}" FontSize="12" LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" HorizontalOptions="End" VerticalOptions="Center">
+                                        <Label Text="{Binding PrimaryValue}" FontFamily="OpenSansSemibold" FontSize="14" HorizontalTextAlignment="End" />
+                                        <Label Text="{Binding SecondaryValue}" FontSize="11" TextColor="{Binding AccentColor}" HorizontalTextAlignment="End" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        </Grid>
+
+        <Button x:Name="FabBtn" Style="{StaticResource FabButton}" Clicked="OnFabClicked" />
+    </Grid>
+
+</ContentPage>

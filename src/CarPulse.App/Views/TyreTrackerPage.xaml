@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.TyreTrackerPage"
+             Title="Tyre Tracker">
+
+    <ScrollView>
+        <VerticalStackLayout x:Name="RootStack" Padding="14,10,14,28" Spacing="12">
+
+            <!-- Visual 4-Wheel Pressure Card -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Latest Pressure Map" Style="{StaticResource SectionTitle}" />
+                        <Button x:Name="UnitBtn" Grid.Column="1" Text="PSI" FontSize="11" Padding="10,4" MinimumHeightRequest="30" Style="{StaticResource SecondaryButton}" Clicked="OnToggleUnitClicked" />
+                    </Grid>
+                    <Label x:Name="RecommendedLabel" Text="Set recommended PSI in Vehicle Specs" Style="{StaticResource MutedLabel}" FontSize="11" />
+
+                    <Grid ColumnDefinitions="*,66,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="8">
+                        <Border x:Name="FlCard" Style="{StaticResource InputBox}" Padding="10,8">
+                            <VerticalStackLayout HorizontalOptions="Center">
+                                <Label Text="FL" FontSize="10" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
+                                <Label x:Name="FlVal" Text="—" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border Grid.Column="1" Grid.RowSpan="2" BackgroundColor="{AppThemeBinding Light={StaticResource CardAltLight}, Dark=#172338}" StrokeShape="RoundRectangle 22" StrokeThickness="1" Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}">
+                            <Label Text="🚗" FontSize="26" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        </Border>
+                        <Border x:Name="FrCard" Grid.Column="2" Style="{StaticResource InputBox}" Padding="10,8">
+                            <VerticalStackLayout HorizontalOptions="Center">
+                                <Label Text="FR" FontSize="10" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
+                                <Label x:Name="FrVal" Text="—" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border x:Name="RlCard" Grid.Row="1" Style="{StaticResource InputBox}" Padding="10,8">
+                            <VerticalStackLayout HorizontalOptions="Center">
+                                <Label Text="RL" FontSize="10" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
+                                <Label x:Name="RlVal" Text="—" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border x:Name="RrCard" Grid.Row="1" Grid.Column="2" Style="{StaticResource InputBox}" Padding="10,8">
+                            <VerticalStackLayout HorizontalOptions="Center">
+                                <Label Text="RR" FontSize="10" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
+                                <Label x:Name="RrVal" Text="—" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource InputBox}" Padding="10,6">
+                            <Label x:Name="SummaryMetaLabel" Text="No rotation or alignment logged yet" FontSize="12" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
+                        </Border>
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Log New Tyre Check / Action -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Log Check / Service" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,120" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}">
+                            <Picker x:Name="ActionPicker">
+                                <Picker.ItemsSource>
+                                    <x:Array Type="{x:Type x:String}">
+                                        <x:String>Pressure Check</x:String>
+                                        <x:String>Rotation</x:String>
+                                        <x:String>Alignment &amp; Balancing</x:String>
+                                        <x:String>New Tyres</x:String>
+                                        <x:String>Puncture Repair</x:String>
+                                    </x:Array>
+                                </Picker.ItemsSource>
+                            </Picker>
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}">
+                            <Entry x:Name="OdoEntry" Keyboard="Numeric" Placeholder="Odo" />
+                        </Border>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                        <Border Style="{StaticResource InputBox}"><Entry x:Name="FlEntry" Keyboard="Numeric" Placeholder="FL PSI" /></Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}"><Entry x:Name="FrEntry" Keyboard="Numeric" Placeholder="FR PSI" /></Border>
+                        <Border Grid.Column="2" Style="{StaticResource InputBox}"><Entry x:Name="SpareEntry" Keyboard="Numeric" Placeholder="Spare" /></Border>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                        <Border Style="{StaticResource InputBox}"><Entry x:Name="RlEntry" Keyboard="Numeric" Placeholder="RL PSI" /></Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}"><Entry x:Name="RrEntry" Keyboard="Numeric" Placeholder="RR PSI" /></Border>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                        <Border Style="{StaticResource InputBox}"><Entry x:Name="FlTread" Keyboard="Numeric" Placeholder="FL mm" /></Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}"><Entry x:Name="FrTread" Keyboard="Numeric" Placeholder="FR mm" /></Border>
+                        <Border Grid.Column="2" Style="{StaticResource InputBox}"><Entry x:Name="RlTread" Keyboard="Numeric" Placeholder="RL mm" /></Border>
+                        <Border Grid.Column="3" Style="{StaticResource InputBox}"><Entry x:Name="RrTread" Keyboard="Numeric" Placeholder="RR mm" /></Border>
+                    </Grid>
+                    <Border Style="{StaticResource InputBox}"><Entry x:Name="NotesEntry" Placeholder="Notes (optional)" /></Border>
+                    <Button Text="Save Tyre Entry" Clicked="OnSaveClicked" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="History" Style="{StaticResource SectionTitle}" />
+            <VerticalStackLayout x:Name="HistoryStack" Spacing="8" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

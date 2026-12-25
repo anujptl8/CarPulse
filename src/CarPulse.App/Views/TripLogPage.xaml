@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.TripLogPage"
+             Title="Trip Log">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="14,10,14,28" Spacing="12">
+
+            <!-- Summary -->
+            <Border Style="{StaticResource Card}" Padding="12">
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <VerticalStackLayout>
+                        <Label Text="Trips" Style="{StaticResource MutedLabel}" />
+                        <Label x:Name="CountLabel" Text="0" FontFamily="OpenSansSemibold" FontSize="17" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="Distance" Style="{StaticResource MutedLabel}" />
+                        <Label x:Name="DistLabel" Text="0 km" FontFamily="OpenSansSemibold" FontSize="17" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="2">
+                        <Label Text="Est. Fuel" Style="{StaticResource MutedLabel}" />
+                        <Label x:Name="CostLabel" Text="₹0" FontFamily="OpenSansSemibold" FontSize="17" />
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+
+            <!-- Live Offline Trip Timer Card -->
+            <Border Style="{StaticResource Card}" Stroke="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Live Trip Timer (offline, no GPS)" Style="{StaticResource SectionTitle}" />
+                        <Label x:Name="TimerLabel" Grid.Column="1" Text="Idle" FontFamily="OpenSansSemibold" TextColor="#14B8A6" />
+                    </Grid>
+                    <Button x:Name="TimerBtn" Text="▶ Start Trip" Clicked="OnTimerClicked" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Manual Trip Entry -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Log Trip" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,130" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="TitleEntry" Placeholder="e.g. Office commute, Highway drive" />
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}">
+                            <Picker x:Name="CategoryPicker">
+                                <Picker.ItemsSource>
+                                    <x:Array Type="{x:Type x:String}">
+                                        <x:String>Personal</x:String>
+                                        <x:String>Commute</x:String>
+                                        <x:String>Business</x:String>
+                                        <x:String>Road Trip</x:String>
+                                    </x:Array>
+                                </Picker.ItemsSource>
+                            </Picker>
+                        </Border>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="StartPlaceEntry" Placeholder="From (optional)" />
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}">
+                            <Entry x:Name="EndPlaceEntry" Placeholder="To (optional)" />
+                        </Border>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="StartOdoEntry" Keyboard="Numeric" Placeholder="Start odo" TextChanged="OnOdoChanged" />
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}">
+                            <Entry x:Name="EndOdoEntry" Keyboard="Numeric" Placeholder="End odo" TextChanged="OnOdoChanged" />
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource InputBox}">
+                            <Entry x:Name="DistanceEntry" Keyboard="Numeric" Placeholder="Dist (km)" />
+                        </Border>
+                    </Grid>
+                    <Border Style="{StaticResource InputBox}">
+                        <Entry x:Name="NotesEntry" Placeholder="Notes (optional)" />
+                    </Border>
+                    <Button Text="Save Trip" Clicked="OnSaveClicked" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Logged Trips -->
+            <Label Text="Recent Trips" Style="{StaticResource SectionTitle}" Margin="2,4,0,0" />
+            <VerticalStackLayout x:Name="TripsStack" Spacing="8" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

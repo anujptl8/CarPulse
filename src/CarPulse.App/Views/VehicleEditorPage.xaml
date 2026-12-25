@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.VehicleEditorPage"
+             Title="Vehicle Profile">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="14,10,14,28" Spacing="12">
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Identity" Style="{StaticResource SectionTitle}" />
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Nickname" Style="{StaticResource MutedLabel}" />
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="NameEntry" Placeholder="e.g. Daily Hatchback" />
+                        </Border>
+                    </VerticalStackLayout>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Vehicle Type" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Picker x:Name="TypePicker">
+                                    <Picker.ItemsSource>
+                                        <x:Array Type="{x:Type x:String}">
+                                            <x:String>Car</x:String>
+                                            <x:String>Motorcycle</x:String>
+                                            <x:String>SUV / Truck</x:String>
+                                            <x:String>Van</x:String>
+                                        </x:Array>
+                                    </Picker.ItemsSource>
+                                </Picker>
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="Plate Number" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="PlateEntry" Placeholder="optional" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="VinEntry" Placeholder="17-char VIN (optional)" MaxLength="17" />
+                        </Border>
+                        <Button x:Name="VinLookupBtn" Grid.Column="1" Text="Lookup VIN" Style="{StaticResource SecondaryButton}" Clicked="OnLookupVinClicked" />
+                    </Grid>
+                    <Label x:Name="VinStatusLabel" Text="" FontSize="11" Style="{StaticResource MutedLabel}" IsVisible="False" />
+
+                    <Grid ColumnDefinitions="*,*,90" ColumnSpacing="8">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Make" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="MakeEntry" Placeholder="Honda" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="Model" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="ModelEntry" Placeholder="Civic" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2" Spacing="4">
+                            <Label Text="Year" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="YearEntry" Keyboard="Numeric" Placeholder="2023" MaxLength="4" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Accent Color" Style="{StaticResource MutedLabel}" />
+                        <HorizontalStackLayout x:Name="ColorSwatchesStack" Spacing="10" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Vehicle Photo (optional, local only)" Style="{StaticResource MutedLabel}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Button Text="Pick Vehicle Photo" Style="{StaticResource SecondaryButton}" Clicked="OnPickPhotoClicked" />
+                            <Button x:Name="RemovePhotoBtn" Grid.Column="1" Text="Remove" Style="{StaticResource SecondaryButton}" IsVisible="False" Clicked="OnRemovePhotoClicked" />
+                        </Grid>
+                        <Image x:Name="VehiclePhotoPreview" HeightRequest="140" Aspect="AspectFill" IsVisible="False" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Fuel & Odometer -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Fuel &amp; Odometer" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Primary Fuel" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Picker x:Name="FuelPicker">
+                                    <Picker.ItemsSource>
+                                        <x:Array Type="{x:Type x:String}">
+                                            <x:String>Petrol</x:String>
+                                            <x:String>Diesel</x:String>
+                                            <x:String>CNG</x:String>
+                                            <x:String>LPG</x:String>
+                                            <x:String>E20</x:String>
+                                            <x:String>Electric</x:String>
+                                        </x:Array>
+                                    </Picker.ItemsSource>
+                                </Picker>
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label x:Name="CapLabel" Text="Tank Capacity (L)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="CapacityEntry" Keyboard="Numeric" Placeholder="e.g. 45" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label x:Name="InitOdoLabel" Text="Starting Odometer (km)" Style="{StaticResource MutedLabel}" />
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="InitialOdoEntry" Keyboard="Numeric" Placeholder="0" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Bi-fuel (2 tanks, e.g. Petrol + CNG)" VerticalOptions="Center" FontSize="13" />
+                        <Switch x:Name="BiFuelSwitch" Grid.Column="1" Toggled="OnBiFuelToggled" />
+                    </Grid>
+                    <Grid x:Name="SecondaryTankGrid" ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="False">
+                        <Border Style="{StaticResource InputBox}">
+                            <Picker x:Name="Fuel2Picker" Title="Tank 2 fuel">
+                                <Picker.ItemsSource>
+                                    <x:Array Type="{x:Type x:String}">
+                                        <x:String>Petrol</x:String>
+                                        <x:String>Diesel</x:String>
+                                        <x:String>CNG</x:String>
+                                        <x:String>LPG</x:String>
+                                        <x:String>E20</x:String>
+                                        <x:String>Electric</x:String>
+                                    </x:Array>
+                                </Picker.ItemsSource>
+                            </Picker>
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}">
+                            <Entry x:Name="Capacity2Entry" Keyboard="Numeric" Placeholder="Tank 2 cap." />
+                        </Border>
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Notes -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Notes" Style="{StaticResource MutedLabel}" />
+                    <Border Style="{StaticResource InputBox}">
+                        <Editor x:Name="NotesEditor" Placeholder="Tyre pressure, oil grade, service advisor contact..." />
+                    </Border>
+                </VerticalStackLayout>
+            </Border>
+
+            <Button Text="Save Vehicle" Clicked="OnSaveClicked" />
+            <Button x:Name="DeleteBtn" Text="Delete Vehicle" Style="{StaticResource DangerButton}" IsVisible="False" Clicked="OnDeleteClicked" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

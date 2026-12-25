@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:CarPulse.App.ViewModels"
+             xmlns:controls="clr-namespace:CarPulse.App.Controls"
+             x:Class="CarPulse.App.Views.ServiceLogPage"
+             Title="Service &amp; Parts">
+
+    <Grid>
+        <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="14,10,14,0" RowSpacing="8">
+
+            <!-- Summary + Filter + Add -->
+            <Border Style="{StaticResource Card}" Padding="12">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout Spacing="1">
+                        <Label x:Name="CountLabel" Text="0 records" Style="{StaticResource MutedLabel}" />
+                        <Label x:Name="TotalLabel" Text="₹0" FontFamily="OpenSansSemibold" FontSize="20" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="1" Text="Filter" Style="{StaticResource SecondaryButton}" FontSize="12" Padding="10,4" MinimumHeightRequest="38" Clicked="OnToggleFilterClicked" />
+                    <Button Grid.Column="2" Text="+ Add" FontSize="12" Padding="12,4" MinimumHeightRequest="38" Clicked="OnAddClicked" />
+                </Grid>
+            </Border>
+
+            <VerticalStackLayout x:Name="FilterPanel" Grid.Row="1" Spacing="6" IsVisible="False">
+                <controls:PeriodToggleBar x:Name="PeriodBar" PeriodChanged="OnPeriodChanged" />
+                <Border Style="{StaticResource InputBox}" Padding="4,0">
+                    <SearchBar x:Name="SearchInput" Placeholder="Search title, vendor, brand, notes..." TextChanged="OnSearchChanged" />
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- Group Filter Chips -->
+            <Grid Grid.Row="2" ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                <Button x:Name="BtnAll" Text="All" FontSize="12" Padding="6,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="All" />
+                <Button x:Name="BtnService" Grid.Column="1" Text="Service" FontSize="12" Padding="6,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Service" />
+                <Button x:Name="BtnPart" Grid.Column="2" Text="Parts" FontSize="12" Padding="6,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Part" />
+                <Button x:Name="BtnOther" Grid.Column="3" Text="Other" FontSize="12" Padding="6,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Other" />
+            </Grid>
+
+            <CollectionView x:Name="ExpensesList" Grid.Row="3" SelectionMode="Single" SelectionChanged="OnSelectionChanged">
+            <CollectionView.Footer>
+                <BoxView HeightRequest="84" Color="Transparent" />
+            </CollectionView.Footer>
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Padding="24,60" Spacing="10" HorizontalOptions="Center">
+                    <Label Text="🔧" FontSize="40" HorizontalTextAlignment="Center" />
+                    <Label Text="No service or parts records yet" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center" />
+                    <Label Text="Track oil changes, replaced parts with warranty dates, insurance, PUC, wash, parking, and tolls." Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
+                    <Button Text="+ Add First Record" Margin="0,8,0,0" HorizontalOptions="Center" Clicked="OnAddClicked" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ExpenseListItem">
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="12">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Border BackgroundColor="{AppThemeBinding Light={StaticResource CardAltLight}, Dark={StaticResource CardAltDark}}" StrokeThickness="0" StrokeShape="RoundRectangle 12" WidthRequest="42" HeightRequest="42" VerticalOptions="Center">
+                                <Label Text="{Binding IconGlyph}" FontSize="20" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label Text="{Binding Title}" FontFamily="OpenSansSemibold" FontSize="14" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Subtitle}" Style="{StaticResource MutedLabel}" FontSize="12" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding MetaText}" IsVisible="{Binding HasMeta}" FontSize="11" TextColor="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextSecondaryDark}}" LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="2" Spacing="3" HorizontalOptions="End" VerticalOptions="Center">
+                                <Label Text="{Binding CostText}" FontFamily="OpenSansSemibold" FontSize="14" HorizontalTextAlignment="End" />
+                                <Border BackgroundColor="{Binding GroupColor}" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="6,2" HorizontalOptions="End">
+                                    <Label Text="{Binding GroupLabel}" TextColor="White" FontSize="10" FontFamily="OpenSansSemibold" />
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        </Grid>
+
+        <Button x:Name="FabBtn" Style="{StaticResource FabButton}" Clicked="OnFabClicked" />
+    </Grid>
+
+</ContentPage>

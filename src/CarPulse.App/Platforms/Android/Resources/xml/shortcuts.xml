@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_fuel"
+        android:enabled="true"
+        android:icon="@mipmap/appicon"
+        android:shortcutShortLabel="@string/shortcut_fuel_short"
+        android:shortcutLongLabel="@string/shortcut_fuel_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.carpulse.app"
+            android:targetClass="com.carpulse.app.MainActivity"
+            android:data="carpulse://add-fuel" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="add_expense"
+        android:enabled="true"
+        android:icon="@mipmap/appicon"
+        android:shortcutShortLabel="@string/shortcut_service_short"
+        android:shortcutLongLabel="@string/shortcut_service_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.carpulse.app"
+            android:targetClass="com.carpulse.app.MainActivity"
+            android:data="carpulse://add-expense" />
+    </shortcut>
+</shortcuts>

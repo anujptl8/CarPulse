@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Clean monochrome fuel drop + pulse line for Android 16 notifications & Quick Settings tile -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2.2C12,2.2 5,10.1 5,14.8C5,18.7 8.1,21.8 12,21.8C15.9,21.8 19,18.7 19,14.8C19,10.1 12,2.2 12,2.2ZM16.4,15.6H14.5L13.2,18.1C13,18.5 12.5,18.5 12.3,18.1L10.7,13.5L9.5,15.6H7.6C7.2,15.6 6.9,15.3 6.9,14.9C6.9,14.5 7.2,14.2 7.6,14.2H8.7L10.2,11.6C10.5,11.1 11.1,11.2 11.3,11.7L12.9,16.1L13.6,14.6C13.7,14.3 14,14.2 14.3,14.2H16.4C16.8,14.2 17.1,14.5 17.1,14.9C17.1,15.3 16.8,15.6 16.4,15.6Z" />
+</vector>

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.VehicleSpecsPage"
+             Title="Vehicle Specs">
+
+    <ScrollView>
+        <VerticalStackLayout x:Name="RootStack" Padding="14,10,14,28" Spacing="12">
+
+            <Label x:Name="VehicleTitleLabel" Text="Glovebox Cheat Sheet" FontFamily="OpenSansSemibold" FontSize="19" />
+
+            <!-- Fluids -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Fluids &amp; Service Specs" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}"><Entry x:Name="OilGradeEntry" Placeholder="Oil grade (e.g. 5W-30)" /></Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}"><Entry x:Name="OilCapEntry" Placeholder="Capacity (e.g. 4.3 L)" /></Border>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}"><Entry x:Name="CoolantEntry" Placeholder="Coolant spec" /></Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}"><Entry x:Name="BrakeFluidEntry" Placeholder="Brake fluid (DOT 4)" /></Border>
+                    </Grid>
+                    <Border Style="{StaticResource InputBox}"><Entry x:Name="GearOilEntry" Placeholder="Gearbox / Transmission oil" /></Border>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Tyres, Battery, Wipers, Bulbs -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Tyres, Battery &amp; Consumables" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}"><Entry x:Name="TyreSizeEntry" Placeholder="Tyre (e.g. 215/60 R16)" /></Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}"><Entry x:Name="BatteryEntry" Placeholder="Battery (e.g. DIN50)" /></Border>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}"><Entry x:Name="FrontPsiEntry" Keyboard="Numeric" Placeholder="Front PSI" /></Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}"><Entry x:Name="RearPsiEntry" Keyboard="Numeric" Placeholder="Rear PSI" /></Border>
+                        <Border Grid.Column="2" Style="{StaticResource InputBox}"><Entry x:Name="SparePsiEntry" Keyboard="Numeric" Placeholder="Spare PSI" /></Border>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}"><Entry x:Name="WipersEntry" Placeholder="Wipers (e.g. 24 / 16 in)" /></Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}"><Entry x:Name="BulbsEntry" Placeholder="Bulbs (e.g. H4 / LED)" /></Border>
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Emergency & Contacts -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Contacts &amp; Policy Info" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource InputBox}"><Entry x:Name="AdvisorNameEntry" Placeholder="Service Advisor Name" /></Border>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}"><Entry x:Name="AdvisorPhoneEntry" Keyboard="Telephone" Placeholder="Service Advisor Phone" /></Border>
+                        <Button Grid.Column="1" Text="Call" Style="{StaticResource SecondaryButton}" Clicked="OnCallAdvisorClicked" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}"><Entry x:Name="RsaPhoneEntry" Keyboard="Telephone" Placeholder="Roadside Assistance Phone" /></Border>
+                        <Button Grid.Column="1" Text="Call" Style="{StaticResource SecondaryButton}" Clicked="OnCallRsaClicked" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}"><Entry x:Name="InsPolicyEntry" Placeholder="Insurance Policy #" /></Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}"><Entry x:Name="InsHelpEntry" Keyboard="Telephone" Placeholder="Insurer Helpline" /></Border>
+                    </Grid>
+                    <Border Style="{StaticResource InputBox}"><Editor x:Name="NotesEntry" Placeholder="Key notes, torque specs, dealer address..." /></Border>
+                </VerticalStackLayout>
+            </Border>
+
+            <Button Text="Save Cheat Sheet" Clicked="OnSaveClicked" />
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:CarPulse.App.ViewModels"
+             xmlns:controls="clr-namespace:CarPulse.App.Controls"
+             x:Class="CarPulse.App.Views.FuelLogPage"
+             Title="Fuel Log">
+
+    <Grid>
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="14,10,14,0" RowSpacing="8">
+
+            <!-- Summary + Filter toggle + Add Header -->
+            <Border Style="{StaticResource Card}" Padding="12">
+                <Grid ColumnDefinitions="*,*,*,Auto,Auto" ColumnSpacing="6">
+                    <VerticalStackLayout Spacing="1">
+                        <Label Text="Avg" Style="{StaticResource MutedLabel}" />
+                        <Label x:Name="AvgLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="1">
+                        <Label Text="Fills" Style="{StaticResource MutedLabel}" />
+                        <Label x:Name="CountLabel" Text="0" FontFamily="OpenSansSemibold" FontSize="13" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="2" Spacing="1">
+                        <Label Text="Spent" Style="{StaticResource MutedLabel}" />
+                        <Label x:Name="TotalLabel" Text="₹0" FontFamily="OpenSansSemibold" FontSize="13" />
+                    </VerticalStackLayout>
+                    <Button x:Name="FilterToggleBtn" Grid.Column="3" Text="Filter" Style="{StaticResource SecondaryButton}" FontSize="11" Padding="10,4" MinimumHeightRequest="36" Clicked="OnToggleFiltersClicked" />
+                    <Button Grid.Column="4" Text="+ Fuel" FontSize="11" Padding="10,4" MinimumHeightRequest="36" Clicked="OnAddClicked" />
+                </Grid>
+            </Border>
+
+            <!-- Collapsible Filter Panel (Date period + Tag + Search) -->
+            <VerticalStackLayout x:Name="FiltersPanel" Grid.Row="1" Spacing="6" IsVisible="False">
+                <controls:PeriodToggleBar x:Name="PeriodBar" PeriodChanged="OnPeriodChanged" />
+                <Border Style="{StaticResource InputBox}" Padding="4,0">
+                    <SearchBar x:Name="SearchInput" Placeholder="Search station, grade, notes..." TextChanged="OnSearchChanged" />
+                </Border>
+                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                    <HorizontalStackLayout x:Name="TagChipsStack" Spacing="6" />
+                </ScrollView>
+            </VerticalStackLayout>
+
+            <!-- City vs Highway / Driving Tag Comparison Card -->
+            <Border x:Name="TagStatsCard" Grid.Row="2" Style="{StaticResource Card}" Padding="10,8" IsVisible="False">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="MILEAGE BY CONDITION" FontSize="10" FontFamily="OpenSansSemibold" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                        <HorizontalStackLayout x:Name="TagStatsStack" Spacing="8" />
+                    </ScrollView>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Bi-Fuel Tank Filter Chips (visible only for bi-fuel vehicles) -->
+            <Grid x:Name="TankFilterGrid" Grid.Row="3" ColumnDefinitions="*,*,*" ColumnSpacing="6" IsVisible="False">
+                <Button x:Name="BtnTankAll" Text="All Tanks" FontSize="12" Padding="6,5" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnTankFilterClicked" CommandParameter="0" />
+                <Button x:Name="BtnTank1" Grid.Column="1" Text="Tank 1" FontSize="12" Padding="6,5" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnTankFilterClicked" CommandParameter="1" />
+                <Button x:Name="BtnTank2" Grid.Column="2" Text="Tank 2" FontSize="12" Padding="6,5" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnTankFilterClicked" CommandParameter="2" />
+            </Grid>
+
+            <CollectionView x:Name="EntriesList" Grid.Row="4" SelectionMode="Single" SelectionChanged="OnSelectionChanged">
+            <CollectionView.Footer>
+                <BoxView HeightRequest="84" Color="Transparent" />
+            </CollectionView.Footer>
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Padding="24,60" Spacing="10" HorizontalOptions="Center">
+                    <Label Text="⛽" FontSize="40" HorizontalTextAlignment="Center" />
+                    <Label Text="No fuel refills logged yet" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center" />
+                    <Label Text="Log your first full tank to establish an odometer baseline. Your second full fill starts efficiency tracking." Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
+                    <Button Text="+ Log First Refuel" Margin="0,8,0,0" HorizontalOptions="Center" Clicked="OnAddClicked" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:FuelListItem">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="{Binding MonthHeader}" IsVisible="{Binding HasMonthHeader}" FontFamily="OpenSansSemibold" FontSize="13" Margin="4,8,0,2" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="12">
+                            <VerticalStackLayout Spacing="5">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Label Text="{Binding DateText}" FontFamily="OpenSansSemibold" FontSize="14" />
+                                    <Border Grid.Column="1" BackgroundColor="{Binding BadgeBgColor}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,3">
+                                        <Label Text="{Binding BadgeText}" TextColor="{Binding BadgeTextColor}" FontSize="11" FontFamily="OpenSansSemibold" />
+                                    </Border>
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="{Binding VolumeAndPriceText}" Style="{StaticResource MutedLabel}" FontSize="13" />
+                                    <Label Grid.Column="1" Text="{Binding TotalCostText}" FontFamily="OpenSansSemibold" FontSize="15" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="{Binding OdometerText}" Style="{StaticResource MutedLabel}" />
+                                    <Label Grid.Column="1" Text="{Binding DistanceText}" IsVisible="{Binding HasDistance}" FontSize="12" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+                                </Grid>
+                                <Label Text="{Binding MetaText}" IsVisible="{Binding HasMeta}" FontSize="11" Style="{StaticResource MutedLabel}" LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        </Grid>
+
+        <Button x:Name="FabBtn" Style="{StaticResource FabButton}" Clicked="OnFabClicked" />
+    </Grid>
+
+</ContentPage>
