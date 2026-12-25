@@ -28,8 +28,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0B1220" />
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0B1220" BaseSize="140,140" />
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.png" Color="#0C1422" />
+		<MauiSplashScreen Include="Resources\Splash\splash.png" Color="#0C1422" BaseSize="220,220" />
 		<MauiImage Include="Resources\Images\*" BaseSize="24,24" />
 		<MauiFont Include="Resources\Fonts\*" />
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
