@@ -12,6 +12,17 @@ public enum UpdateDownloadPhase
     Failed = 4
 }
 
+public enum UpdateCheckStatus
+{
+    UpToDate = 0,
+    UpdateAvailable = 1,
+    Offline = 2,
+    Failed = 3,
+    Busy = 4
+}
+
+public sealed record UpdateCheckResult(UpdateCheckStatus Status, AvailableUpdate? Update, string Message);
+
 public sealed class AppUpdateCoordinator
 {
     private static readonly HttpClient CheckHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
@@ -29,6 +40,7 @@ public sealed class AppUpdateCoordinator
     public double DownloadProgress { get; private set; }
     public string StatusMessage { get; private set; } = string.Empty;
     public string DownloadedApkPath { get; private set; } = string.Empty;
+    public DateTime? LastCheckedUtc => _settingsStore.LoadUpdateLastCheckUtc();
 
     public event Action? UpdateStateChanged;
 
@@ -82,7 +94,14 @@ public sealed class AppUpdateCoordinator
 
     public async Task<AvailableUpdate?> CheckHourlyAsync(bool force = false)
     {
-        if (!await _checkLock.WaitAsync(0)) return AvailableUpdate;
+        var result = await CheckForUpdatesAsync(force);
+        return result.Update ?? AvailableUpdate;
+    }
+
+    public async Task<UpdateCheckResult> CheckForUpdatesAsync(bool force = false)
+    {
+        if (!await _checkLock.WaitAsync(0))
+            return new UpdateCheckResult(UpdateCheckStatus.Busy, AvailableUpdate, "Already checking for updates…");
         try
         {
             var currentVer = AppInfo.Current.VersionString;
@@ -96,15 +115,24 @@ public sealed class AppUpdateCoordinator
             }
 
             if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
-                return AvailableUpdate;
+                return new UpdateCheckResult(UpdateCheckStatus.Offline, AvailableUpdate, "No internet connection. Connect and try again.");
 
             var lastChecked = _settingsStore.LoadUpdateLastCheckUtc();
             if (!force && !AppUpdateChecker.ShouldCheckNow(lastChecked, DateTime.UtcNow))
-                return AvailableUpdate;
+            {
+                return AvailableUpdate != null
+                    ? new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, AvailableUpdate, $"Update available: v{AvailableUpdate.LatestVersion}.")
+                    : new UpdateCheckResult(UpdateCheckStatus.UpToDate, null, $"You're on the latest version (v{currentVer}).");
+            }
 
             using var resp = await CheckHttp.GetAsync(AppUpdateChecker.ReleasesApiUrl);
             if (!resp.IsSuccessStatusCode)
-                return AvailableUpdate;
+            {
+                var reason = (int)resp.StatusCode == 403
+                    ? "GitHub rate limit reached. Try again later."
+                    : $"Could not reach GitHub (HTTP {(int)resp.StatusCode}).";
+                return new UpdateCheckResult(UpdateCheckStatus.Failed, AvailableUpdate, reason);
+            }
 
             var json = await resp.Content.ReadAsStringAsync();
             var nowUtc = DateTime.UtcNow;
@@ -122,22 +150,20 @@ public sealed class AppUpdateCoordinator
                     CleanupDownloadedFiles();
                     ResetDownloadState();
                 }
-            }
-            else
-            {
-                AvailableUpdate = null;
-                _settingsStore.SaveUpdateCachedJson(string.Empty);
-                CleanupDownloadedFiles();
-                ResetDownloadState();
+                RaiseStateChanged();
+                return new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, AvailableUpdate, $"Update available: v{latest.LatestVersion}.");
             }
 
+            AvailableUpdate = null;
+            _settingsStore.SaveUpdateCachedJson(string.Empty);
+            CleanupDownloadedFiles();
+            ResetDownloadState();
             RaiseStateChanged();
-            return AvailableUpdate;
+            return new UpdateCheckResult(UpdateCheckStatus.UpToDate, null, $"You're on the latest version (v{currentVer}).");
         }
-        catch
+        catch (Exception ex)
         {
-            // Keep cached update state silently if offline or rate-limited.
-            return AvailableUpdate;
+            return new UpdateCheckResult(UpdateCheckStatus.Failed, AvailableUpdate, $"Check failed: {ex.Message}");
         }
         finally
         {

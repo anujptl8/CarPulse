@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.6.1
+
+- **Manual update check:** Added a "Check for Updates" button in Settings showing your current version and last-checked time, so you can check for a newer version anytime.
+
 ## v3.6
 
 - **Cleaner Home & log screens:** Removed extra shortcut buttons from Home, removed duplicate add buttons next to the "+" button, switched Filter buttons to a clear icon, and removed the 50/100/250/500 buttons from Trip Calculator.

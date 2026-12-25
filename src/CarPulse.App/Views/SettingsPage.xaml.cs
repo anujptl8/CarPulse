@@ -59,6 +59,9 @@ public partial class SettingsPage : ContentPage
     {
         var update = _updater.AvailableUpdate;
         var currentVer = AppInfo.Current.VersionString;
+        CurrentVersionLabel.Text = $"Current version: v{currentVer}";
+        LastCheckedLabel.Text = FormatLastChecked(_updater.LastCheckedUtc);
+
         if (update == null || !AppUpdateChecker.IsNewerVersion(currentVer, update.LatestVersion))
         {
             UpdateCard.IsVisible = false;
@@ -118,6 +121,55 @@ public partial class SettingsPage : ContentPage
             return;
         }
         await _updater.StartDownloadAndPromptAsync(this);
+    }
+
+    private async void OnCheckUpdatesClicked(object? sender, EventArgs e)
+    {
+        if (!CheckUpdatesBtn.IsEnabled) return;
+        CheckUpdatesBtn.IsEnabled = false;
+        CheckUpdatesBtn.Text = "Checking…";
+        LastCheckedLabel.Text = "Checking GitHub for the latest version…";
+        try
+        {
+            var result = await _updater.CheckForUpdatesAsync(force: true);
+            RefreshUpdateCard();
+
+            switch (result.Status)
+            {
+                case UpdateCheckStatus.UpdateAvailable when result.Update != null:
+                    var downloadNow = await DisplayAlertAsync(
+                        "Update Available",
+                        $"Current version: v{AppInfo.Current.VersionString}\nNew version: v{result.Update.LatestVersion}\n\nDownload and install now?",
+                        "Update Now",
+                        "Later");
+                    if (downloadNow)
+                        await _updater.StartDownloadAndPromptAsync(this);
+                    break;
+                case UpdateCheckStatus.UpToDate:
+                    await DisplayAlertAsync("Up to Date", result.Message, "OK");
+                    break;
+                case UpdateCheckStatus.Offline:
+                    await DisplayAlertAsync("Offline", result.Message, "OK");
+                    break;
+                case UpdateCheckStatus.Failed:
+                    await DisplayAlertAsync("Update Check Failed", result.Message, "OK");
+                    break;
+            }
+        }
+        finally
+        {
+            CheckUpdatesBtn.Text = "Check for Updates";
+            CheckUpdatesBtn.IsEnabled = true;
+            LastCheckedLabel.Text = FormatLastChecked(_updater.LastCheckedUtc);
+        }
+    }
+
+    private static string FormatLastChecked(DateTime? lastUtc)
+    {
+        if (!lastUtc.HasValue) return "Last checked: not checked yet";
+        var local = lastUtc.Value.ToLocalTime();
+        var prefix = local.Date == DateTime.Today ? "Today" : local.ToString("dd MMM");
+        return $"Last checked: {prefix}, {local:HH:mm}";
     }
 
     private void LoadPrefs()
