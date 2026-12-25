@@ -10,8 +10,8 @@
 
     <Shell.FlyoutHeader>
         <Grid Padding="18,38,18,18" ColumnDefinitions="Auto,*" ColumnSpacing="12" Background="{AppThemeBinding Light={StaticResource HeroGradientLight}, Dark={StaticResource HeroGradientDark}}">
-            <Border WidthRequest="44" HeightRequest="44" StrokeShape="RoundRectangle 14" BackgroundColor="#22FFFFFF" Stroke="#44FFFFFF" StrokeThickness="1" VerticalOptions="Center">
-                <Label Text="♥" FontSize="21" TextColor="#00E5C4" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+            <Border WidthRequest="46" HeightRequest="46" StrokeShape="RoundRectangle 14" BackgroundColor="#0C1422" Stroke="#3300D4B6" StrokeThickness="1" Padding="3" VerticalOptions="Center">
+                <Image Source="carpulse_logo.png" WidthRequest="38" HeightRequest="38" Aspect="AspectFit" HorizontalOptions="Center" VerticalOptions="Center" />
             </Border>
             <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
                 <Label Text="Car Pulse" FontFamily="OpenSansSemibold" FontSize="21" TextColor="White" />

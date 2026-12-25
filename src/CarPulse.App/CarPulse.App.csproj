@@ -20,8 +20,8 @@
 		<ApplicationId>com.carpulse.app</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>3.3.0</ApplicationDisplayVersion>
-		<ApplicationVersion>9</ApplicationVersion>
+		<ApplicationDisplayVersion>3.4.0</ApplicationDisplayVersion>
+		<ApplicationVersion>10</ApplicationVersion>
 
 		<AndroidPackageFormat>apk</AndroidPackageFormat>
 		<AndroidEnableProfiledAot Condition="'$(Configuration)' == 'Release'">true</AndroidEnableProfiledAot>
@@ -30,7 +30,8 @@
 	<ItemGroup>
 		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.png" Color="#0C1422" />
 		<MauiSplashScreen Include="Resources\Splash\splash.png" Color="#0C1422" BaseSize="220,220" />
-		<MauiImage Include="Resources\Images\*" BaseSize="24,24" />
+		<MauiImage Include="Resources\Images\*" Exclude="Resources\Images\carpulse_logo.png" BaseSize="24,24" />
+		<MauiImage Include="Resources\Images\carpulse_logo.png" BaseSize="64,64" />
 		<MauiFont Include="Resources\Fonts\*" />
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>

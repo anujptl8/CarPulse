@@ -90,4 +90,35 @@ public partial class AppShell : Shell
         FlyoutIsPresented = false;
         await GoToAsync($"{nameof(StatsPage)}?tab=1");
     }
+
+    public bool HandleBackToHome()
+    {
+        if (FlyoutIsPresented)
+        {
+            FlyoutIsPresented = false;
+            return true;
+        }
+
+        if ((Navigation?.ModalStack.Count ?? 0) > 0)
+            return false;
+
+        if ((Navigation?.NavigationStack.Count ?? 1) > 1)
+            return false;
+
+        if (CurrentItem != MainTabsItem || MainTabsItem.CurrentItem != HomeTab)
+        {
+            CurrentItem = MainTabsItem;
+            MainTabsItem.CurrentItem = HomeTab;
+            return true;
+        }
+
+        return false;
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (HandleBackToHome())
+            return true;
+        return base.OnBackButtonPressed();
+    }
 }

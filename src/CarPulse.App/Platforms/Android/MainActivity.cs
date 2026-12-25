@@ -2,6 +2,7 @@
 using Android.Content;
 using Android.Content.PM;
 using Android.OS;
+using AndroidX.Activity;
 using CarPulse.App.Data;
 using CarPulse.App.Views;
 
@@ -31,9 +32,29 @@ public class MainActivity : MauiAppCompatActivity
     {
         Current = this;
         base.OnCreate(savedInstanceState);
+        OnBackPressedDispatcher.AddCallback(this, new BackToHomeCallback(this));
         Platforms.Android.LocalNotificationService.EnsureChannel(this);
         if (savedInstanceState == null)
             HandleDeepLinkIntent(Intent);
+    }
+
+    private sealed class BackToHomeCallback(MainActivity activity) : OnBackPressedCallback(true)
+    {
+        public override void HandleOnBackPressed()
+        {
+            if (!App.IsLocked && Shell.Current is AppShell shell && shell.HandleBackToHome())
+                return;
+
+            Enabled = false;
+            try
+            {
+                activity.OnBackPressedDispatcher.OnBackPressed();
+            }
+            finally
+            {
+                Enabled = true;
+            }
+        }
     }
 
     protected override void OnResume()
