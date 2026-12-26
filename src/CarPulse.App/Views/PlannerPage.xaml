@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.PlannerPage"
+             Title="Planner">
+
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="14,10,14,96" Spacing="12">
+
+                <!-- Summary Card -->
+                <Border StrokeThickness="1" Stroke="#2AFFFFFF" StrokeShape="RoundRectangle 18" Padding="14"
+                        Background="{AppThemeBinding Light={StaticResource HeroGradientLight}, Dark={StaticResource HeroGradientDark}}">
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                        <Border BackgroundColor="#22FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="6,6">
+                            <VerticalStackLayout HorizontalOptions="Center">
+                                <Label x:Name="TodoCountLabel" Text="0" FontFamily="OpenSansSemibold" FontSize="18" TextColor="White" HorizontalTextAlignment="Center" />
+                                <Label Text="To Do" FontSize="10" TextColor="#E2E8F0" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border Grid.Column="1" BackgroundColor="#22FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="6,6">
+                            <VerticalStackLayout HorizontalOptions="Center">
+                                <Label x:Name="ProgressCountLabel" Text="0" FontFamily="OpenSansSemibold" FontSize="18" TextColor="#FCD34D" HorizontalTextAlignment="Center" />
+                                <Label Text="Active" FontSize="10" TextColor="#E2E8F0" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border Grid.Column="2" BackgroundColor="#22FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="6,6">
+                            <VerticalStackLayout HorizontalOptions="Center">
+                                <Label x:Name="DoneCountLabel" Text="0" FontFamily="OpenSansSemibold" FontSize="18" TextColor="#6EE7B7" HorizontalTextAlignment="Center" />
+                                <Label Text="Done" FontSize="10" TextColor="#E2E8F0" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border Grid.Column="3" BackgroundColor="#22FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="6,6">
+                            <VerticalStackLayout HorizontalOptions="Center">
+                                <Label x:Name="BudgetLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="14" TextColor="White" HorizontalTextAlignment="Center" LineBreakMode="TailTruncation" />
+                                <Label Text="Est. open" FontSize="10" TextColor="#E2E8F0" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- Add / Edit Form -->
+                <Border x:Name="EditorCard" Style="{StaticResource Card}" IsVisible="False"
+                        Stroke="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label x:Name="EditorTitleLabel" Text="New Planned Task" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="Close" Style="{StaticResource SecondaryButton}" FontSize="11" Padding="10,4" MinimumHeightRequest="30" Clicked="OnCancelEditClicked" />
+                        </Grid>
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="TitleEntry" Placeholder="e.g. Fix dash rattle, Install dashcam, Seat covers" />
+                        </Border>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="Category" Style="{StaticResource MutedLabel}" />
+                                <Border Style="{StaticResource InputBox}">
+                                    <Picker x:Name="GroupPicker">
+                                        <Picker.ItemsSource>
+                                            <x:Array Type="{x:Type x:String}">
+                                                <x:String>Service</x:String>
+                                                <x:String>Part</x:String>
+                                                <x:String>Upgrade / Mod</x:String>
+                                                <x:String>Other</x:String>
+                                            </x:Array>
+                                        </Picker.ItemsSource>
+                                    </Picker>
+                                </Border>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                <Label Text="Priority" Style="{StaticResource MutedLabel}" />
+                                <Border Style="{StaticResource InputBox}">
+                                    <Picker x:Name="PriorityPicker">
+                                        <Picker.ItemsSource>
+                                            <x:Array Type="{x:Type x:String}">
+                                                <x:String>Low</x:String>
+                                                <x:String>Medium</x:String>
+                                                <x:String>High</x:String>
+                                            </x:Array>
+                                        </Picker.ItemsSource>
+                                    </Picker>
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="3">
+                                <Label x:Name="EstCostLabel" Text="Est. Cost (₹)" Style="{StaticResource MutedLabel}" />
+                                <Border Style="{StaticResource InputBox}">
+                                    <Entry x:Name="EstCostEntry" Keyboard="Numeric" Placeholder="optional" />
+                                </Border>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                <Label x:Name="TargetOdoLabel" Text="Target Odo (km)" Style="{StaticResource MutedLabel}" />
+                                <Border Style="{StaticResource InputBox}">
+                                    <Entry x:Name="TargetOdoEntry" Keyboard="Numeric" Placeholder="optional" />
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Target date?" VerticalOptions="Center" FontSize="13" />
+                            <Switch x:Name="TargetDateSwitch" Grid.Column="1" Toggled="OnTargetDateToggled" />
+                        </Grid>
+                        <Border x:Name="TargetDateBox" Style="{StaticResource InputBox}" IsVisible="False">
+                            <DatePicker x:Name="TargetDatePicker" />
+                        </Border>
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="NotesEntry" Placeholder="Part link, shop quote, notes..." />
+                        </Border>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Button x:Name="SaveBtn" Text="Save Task" Clicked="OnSaveClicked" />
+                            <Button x:Name="DeleteEditBtn" Grid.Column="1" Text="Delete" Style="{StaticResource DangerButton}" Padding="14,0" IsVisible="False" Clicked="OnDeleteEditingClicked" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Board Stage Filter -->
+                <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                    <Button x:Name="FilterTodoBtn" Text="To Do" FontSize="11.5" Padding="4,5" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="ToDo" />
+                    <Button x:Name="FilterActiveBtn" Grid.Column="1" Text="In Progress" FontSize="11" Padding="2,5" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="InProgress" />
+                    <Button x:Name="FilterDoneBtn" Grid.Column="2" Text="Done" FontSize="11.5" Padding="4,5" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Done" />
+                    <Button x:Name="FilterAllBtn" Grid.Column="3" Text="All" FontSize="11.5" Padding="4,5" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="All" />
+                </Grid>
+
+                <VerticalStackLayout x:Name="TasksStack" Spacing="10" />
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Button Style="{StaticResource FabButton}" Clicked="OnNewTaskClicked" />
+    </Grid>
+
+</ContentPage>

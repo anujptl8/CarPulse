@@ -28,6 +28,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<AttachmentStore>();
         builder.Services.AddSingleton<AppStateService>();
         builder.Services.AddSingleton<AppUpdateCoordinator>();
+        builder.Services.AddSingleton<CarCatalogClient>();
 
         // Pages (Shell resolves via DI)
         builder.Services.AddTransient<DashboardPage>();
@@ -40,6 +41,8 @@ public static class MauiProgram
         builder.Services.AddTransient<SettingsPage>();
         builder.Services.AddTransient<VehicleEditorPage>();
         builder.Services.AddTransient<RemindersPage>();
+        builder.Services.AddTransient<PlannerPage>();
+        builder.Services.AddTransient<ChecklistsPage>();
         builder.Services.AddTransient<CalculatorPage>();
         builder.Services.AddTransient<StatsPage>();
         builder.Services.AddTransient<ChartsPage>();

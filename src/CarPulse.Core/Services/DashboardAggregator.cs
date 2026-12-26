@@ -4,9 +4,9 @@ namespace CarPulse.Core.Services;
 
 public sealed record ChartPoint(DateTime DateLocal, string Label, double Value);
 
-public sealed record MonthlySpendBar(string Label, double FuelCost, double ServiceAndPartsCost, double OtherCost)
+public sealed record MonthlySpendBar(string Label, double FuelCost, double ServiceAndPartsCost, double OtherCost, double UpgradeCost = 0)
 {
-    public double Total => FuelCost + ServiceAndPartsCost + OtherCost;
+    public double Total => FuelCost + ServiceAndPartsCost + OtherCost + UpgradeCost;
 }
 
 public sealed record HistogramBucket(string Label, int Count);
@@ -42,8 +42,9 @@ public sealed class DashboardSummary
     public double TotalFuelCost { get; init; }
     public double TotalServiceCost { get; init; }
     public double TotalPartsCost { get; init; }
+    public double TotalUpgradeCost { get; init; }
     public double TotalOtherCost { get; init; }
-    public double TotalSpend => TotalFuelCost + TotalServiceCost + TotalPartsCost + TotalOtherCost;
+    public double TotalSpend => TotalFuelCost + TotalServiceCost + TotalPartsCost + TotalUpgradeCost + TotalOtherCost;
     public double? PreviousPeriodSpend { get; init; }
 
     public double DistanceDrivenKm { get; init; }
@@ -315,8 +316,9 @@ public static class DashboardAggregator
         var totalFuelVol = periodFuel.Sum(e => e.VolumeLiters);
         var totalService = periodExpenses.Where(e => e.Group == ExpenseGroup.Service).Sum(e => e.TotalCost);
         var totalParts = periodExpenses.Where(e => e.Group == ExpenseGroup.Part).Sum(e => e.TotalCost);
+        var totalUpgrades = periodExpenses.Where(e => e.Group == ExpenseGroup.Upgrade).Sum(e => e.TotalCost);
         var totalOther = periodExpenses.Where(e => e.Group == ExpenseGroup.Other).Sum(e => e.TotalCost);
-        var nonFuelTotal = totalService + totalParts + totalOther;
+        var nonFuelTotal = totalService + totalParts + totalUpgrades + totalOther;
         var grandTotal = totalFuelCost + nonFuelTotal;
 
         double? fuelCostPerKm = spanFuelCostPerKm ?? (distanceDriven > 0 ? totalFuelCost / distanceDriven : (double?)null);
@@ -493,17 +495,20 @@ public static class DashboardAggregator
             var sAndPCost = expenses
                 .Where(e => InRange(e.OccurredAtUtc, mStartLocal, mEndLocal) && (e.Group == ExpenseGroup.Service || e.Group == ExpenseGroup.Part))
                 .Sum(e => e.TotalCost);
+            var uCost = expenses
+                .Where(e => InRange(e.OccurredAtUtc, mStartLocal, mEndLocal) && e.Group == ExpenseGroup.Upgrade)
+                .Sum(e => e.TotalCost);
             var oCost = expenses
                 .Where(e => InRange(e.OccurredAtUtc, mStartLocal, mEndLocal) && e.Group == ExpenseGroup.Other)
                 .Sum(e => e.TotalCost);
 
             var lbl = mStartLocal.ToString("MMM");
-            monthlyBars.Add(new MonthlySpendBar(lbl, fCost, sAndPCost, oCost));
+            monthlyBars.Add(new MonthlySpendBar(lbl, fCost, sAndPCost, oCost, uCost));
 
             var mKm = distSource
                 .Where(e => InRange(e.OccurredAtUtc, mStartLocal, mEndLocal))
                 .Sum(e => e.ComputedDistanceKm ?? 0);
-            var mTot = fCost + sAndPCost + oCost;
+            var mTot = fCost + sAndPCost + uCost + oCost;
             monthlyCostPerKm.Add((lbl, mKm > 0 ? mTot / mKm : 0));
         }
 
@@ -591,6 +596,7 @@ public static class DashboardAggregator
             TotalFuelCost = totalFuelCost,
             TotalServiceCost = totalService,
             TotalPartsCost = totalParts,
+            TotalUpgradeCost = totalUpgrades,
             TotalOtherCost = totalOther,
             PreviousPeriodSpend = prevPeriodSpend,
             DistanceDrivenKm = distanceDriven,

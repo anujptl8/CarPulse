@@ -73,6 +73,7 @@ public partial class ServiceLogPage : ContentPage
         {
             "Service" => all.Where(e => e.Group == ExpenseGroup.Service),
             "Part" => all.Where(e => e.Group == ExpenseGroup.Part),
+            "Upgrade" => all.Where(e => e.Group == ExpenseGroup.Upgrade),
             "Other" => all.Where(e => e.Group == ExpenseGroup.Other),
             _ => all
         };
@@ -109,6 +110,7 @@ public partial class ServiceLogPage : ContentPage
             var (gLabel, gColor) = e.Group switch
             {
                 ExpenseGroup.Part => ("Part", Color.FromArgb("#0284C7")),
+                ExpenseGroup.Upgrade => ("Mod", Color.FromArgb("#9333EA")),
                 ExpenseGroup.Other => ("Other", Color.FromArgb("#D97706")),
                 _ => ("Service", Color.FromArgb("#0D9488"))
             };
@@ -136,7 +138,7 @@ public partial class ServiceLogPage : ContentPage
         var idleBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
         var idleFg = isDark ? Color.FromArgb("#F1F5F9") : Color.FromArgb("#0B1324");
 
-        foreach (var (btn, key) in new[] { (BtnAll, "All"), (BtnService, "Service"), (BtnPart, "Part"), (BtnOther, "Other") })
+        foreach (var (btn, key) in new[] { (BtnAll, "All"), (BtnService, "Service"), (BtnPart, "Part"), (BtnUpgrade, "Upgrade"), (BtnOther, "Other") })
         {
             var sel = _filter == key;
             btn.BackgroundColor = sel ? activeBg : idleBg;

@@ -136,6 +136,7 @@ public partial class StatsPage : ContentPage
             new("Fuel", sum.TotalFuelCost, MoneyInt(sum.TotalFuelCost), Color.FromArgb("#00D4B6")),
             new("Service", sum.TotalServiceCost, MoneyInt(sum.TotalServiceCost), Color.FromArgb("#38BDF8")),
             new("Parts", sum.TotalPartsCost, MoneyInt(sum.TotalPartsCost), Color.FromArgb("#818CF8")),
+            new("Mods", sum.TotalUpgradeCost, MoneyInt(sum.TotalUpgradeCost), Color.FromArgb("#A855F7")),
             new("Other", sum.TotalOtherCost, MoneyInt(sum.TotalOtherCost), Color.FromArgb("#F59E0B"))
         ];
         _donutDraw.CenterTitle = "TOTAL";

@@ -13,9 +13,10 @@
                     <VerticalStackLayout Spacing="4">
                         <Label Text="Nickname" Style="{StaticResource MutedLabel}" />
                         <Border Style="{StaticResource InputBox}">
-                            <Entry x:Name="NameEntry" Placeholder="e.g. Daily Hatchback" />
+                            <Entry x:Name="NameEntry" Placeholder="e.g. Daily Brezza" />
                         </Border>
                     </VerticalStackLayout>
+
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                         <VerticalStackLayout Spacing="4">
                             <Label Text="Vehicle Type" Style="{StaticResource MutedLabel}" />
@@ -39,33 +40,77 @@
                             </Border>
                         </VerticalStackLayout>
                     </Grid>
+
+                    <!-- Make & Model Dropdowns (Indian Market) -->
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Make (India)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Picker x:Name="MakePicker" Title="Choose brand" SelectedIndexChanged="OnMakeSelected" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="Model" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Picker x:Name="ModelPicker" Title="Choose model" SelectedIndexChanged="OnModelSelected" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <!-- Custom Make/Model fallback entries -->
+                    <Grid x:Name="CustomMakeModelGrid" ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="False">
+                        <Border x:Name="CustomMakeBox" Style="{StaticResource InputBox}" IsVisible="False">
+                            <Entry x:Name="MakeCustomEntry" Placeholder="Custom Make" />
+                        </Border>
+                        <Border x:Name="CustomModelBox" Grid.Column="1" Style="{StaticResource InputBox}" IsVisible="False">
+                            <Entry x:Name="ModelCustomEntry" Placeholder="Custom Model" />
+                        </Border>
+                    </Grid>
+
+                    <!-- Variant & Transmission Dropdown (fetched from online Indian car catalog) -->
+                    <VerticalStackLayout Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="Variant &amp; Transmission" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
+                            <Button x:Name="FetchSpecsBtn" Grid.Column="1" Text="Fetch Specs" FontSize="11" Padding="10,4" MinimumHeightRequest="30" Style="{StaticResource SecondaryButton}" Clicked="OnFetchSpecsClicked" />
+                        </Grid>
+                        <Border Style="{StaticResource InputBox}">
+                            <Picker x:Name="VariantPicker" Title="Select model to load variants" SelectedIndexChanged="OnVariantSelected" />
+                        </Border>
+                        <Label x:Name="CatalogStatusLabel" Text="Built-in India brands &amp; models ready · Tap Fetch Specs for variants" FontSize="11" Style="{StaticResource MutedLabel}" />
+                    </VerticalStackLayout>
+
+                    <Border x:Name="VariantPreviewCard" Style="{StaticResource InputBox}" IsVisible="False" Padding="10,8"
+                            Stroke="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}">
+                        <Label x:Name="VariantPreviewLabel" Text="" FontSize="11.5" />
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,*,90" ColumnSpacing="8">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Variant (saved)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="VariantEntry" Placeholder="e.g. ZXi+" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="Transmission" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="TransmissionEntry" Placeholder="e.g. 6AT / 5MT" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2" Spacing="4">
+                            <Label Text="Year" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="YearEntry" Keyboard="Numeric" Placeholder="2025" MaxLength="4" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+
                     <VerticalStackLayout Spacing="4">
                         <Label Text="VIN (optional)" Style="{StaticResource MutedLabel}" />
                         <Border Style="{StaticResource InputBox}">
                             <Entry x:Name="VinEntry" Placeholder="17-char VIN" MaxLength="17" />
                         </Border>
                     </VerticalStackLayout>
-
-                    <Grid ColumnDefinitions="*,*,90" ColumnSpacing="8">
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Make" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Entry x:Name="MakeEntry" Placeholder="Honda" />
-                            </Border>
-                        </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label Text="Model" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Entry x:Name="ModelEntry" Placeholder="Civic" />
-                            </Border>
-                        </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="2" Spacing="4">
-                            <Label Text="Year" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Entry x:Name="YearEntry" Keyboard="Numeric" Placeholder="2023" MaxLength="4" />
-                            </Border>
-                        </VerticalStackLayout>
-                    </Grid>
 
                     <VerticalStackLayout Spacing="4">
                         <Label Text="Accent Color" Style="{StaticResource MutedLabel}" />
@@ -108,7 +153,7 @@
                         <VerticalStackLayout Grid.Column="1" Spacing="4">
                             <Label x:Name="CapLabel" Text="Tank Capacity (L)" Style="{StaticResource MutedLabel}" />
                             <Border Style="{StaticResource InputBox}">
-                                <Entry x:Name="CapacityEntry" Keyboard="Numeric" Placeholder="e.g. 45" />
+                                <Entry x:Name="CapacityEntry" Keyboard="Numeric" Placeholder="e.g. 48" />
                             </Border>
                         </VerticalStackLayout>
                     </Grid>
@@ -151,7 +196,7 @@
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Notes" Style="{StaticResource MutedLabel}" />
                     <Border Style="{StaticResource InputBox}">
-                        <Editor x:Name="NotesEditor" Placeholder="Tyre pressure, oil grade, service advisor contact..." />
+                        <Editor x:Name="NotesEditor" Placeholder="Tyre pressure, oil grade, specs summary, advisor contact..." />
                     </Border>
                 </VerticalStackLayout>
             </Border>

@@ -8,27 +8,36 @@ namespace CarPulse.App.Views;
 [QueryProperty(nameof(VehicleId), "id")]
 public partial class VehicleEditorPage : ContentPage
 {
+    private const string CustomOption = "Other / Custom";
+
     private readonly AppStateService _state;
+    private readonly CarCatalogClient _catalogClient;
     private Vehicle? _editing;
+    private CatalogDataset? _catalog;
+    private CatalogModel? _selectedCatalogModel;
+    private List<CatalogVariant> _currentVariants = [];
     private string _selectedColor = "#0D9488";
     private string _photoPath = string.Empty;
     private string _originalPhotoPath = string.Empty;
     private readonly List<string> _newPickedFiles = [];
     private bool _loaded;
     private bool _isSaving;
+    private bool _suppressPickers;
 
     private static readonly string[] Palette = ["#0D9488", "#0284C7", "#6366F1", "#E11D48", "#D97706", "#16A34A", "#64748B"];
 
     public string VehicleId { get; set; } = string.Empty;
 
-    public VehicleEditorPage(AppStateService state)
+    public VehicleEditorPage(AppStateService state, CarCatalogClient catalogClient)
     {
         InitializeComponent();
         _state = state;
+        _catalogClient = catalogClient;
         TypePicker.SelectedIndex = 0;
         FuelPicker.SelectedIndex = 0;
         Fuel2Picker.SelectedIndex = 2;
         BuildSwatches();
+        PopulateMakes();
     }
 
     protected override async void OnAppearing()
@@ -55,8 +64,8 @@ public partial class VehicleEditorPage : ContentPage
             TypePicker.SelectedIndex = (int)_editing.Type;
             PlateEntry.Text = _editing.PlateNumber;
             VinEntry.Text = _editing.Vin;
-            MakeEntry.Text = _editing.Make;
-            ModelEntry.Text = _editing.Model;
+            VariantEntry.Text = _editing.Variant;
+            TransmissionEntry.Text = _editing.Transmission;
             YearEntry.Text = _editing.Year?.ToString() ?? string.Empty;
             _selectedColor = string.IsNullOrWhiteSpace(_editing.ColorHex) ? "#0D9488" : _editing.ColorHex;
             BuildSwatches();
@@ -74,11 +83,254 @@ public partial class VehicleEditorPage : ContentPage
             _originalPhotoPath = _editing.PhotoPath;
             UpdatePhotoPreview();
             NotesEditor.Text = _editing.Notes;
+
+            SelectMakeAndModel(_editing.Make, _editing.Model);
         }
         else
         {
             Title = "Add Vehicle";
         }
+    }
+
+    private void PopulateMakes()
+    {
+        _suppressPickers = true;
+        var brands = new List<string>(IndianCarCatalogService.PopularBrandsOrdered);
+        if (_catalog != null)
+        {
+            foreach (var b in _catalog.Models.Select(m => m.Brand).Distinct(StringComparer.OrdinalIgnoreCase))
+                if (!brands.Contains(b, StringComparer.OrdinalIgnoreCase))
+                    brands.Add(b);
+        }
+        brands.Add(CustomOption);
+        MakePicker.ItemsSource = brands;
+        _suppressPickers = false;
+    }
+
+    private void PopulateModelsForBrand(string? brand)
+    {
+        _suppressPickers = true;
+        var models = new List<string>();
+        if (!string.IsNullOrWhiteSpace(brand) && brand != CustomOption)
+        {
+            if (_catalog != null)
+            {
+                models.AddRange(_catalog.Models
+                    .Where(m => string.Equals(m.Brand, brand, StringComparison.OrdinalIgnoreCase))
+                    .Select(m => m.Name)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase));
+            }
+
+            if (models.Count == 0 && IndianCarCatalogService.DefaultModelsByBrand.TryGetValue(brand, out var fallback))
+                models.AddRange(fallback);
+        }
+
+        models.Add(CustomOption);
+        ModelPicker.ItemsSource = models;
+        ModelPicker.SelectedIndex = -1;
+        _currentVariants = [];
+        VariantPicker.ItemsSource = null;
+        _selectedCatalogModel = null;
+        VariantPreviewCard.IsVisible = false;
+        _suppressPickers = false;
+    }
+
+    private void SelectMakeAndModel(string make, string model)
+    {
+        if (string.IsNullOrWhiteSpace(make))
+        {
+            UpdateCustomFallbackVisibility();
+            return;
+        }
+
+        _suppressPickers = true;
+        var brands = MakePicker.ItemsSource as IList<string> ?? [];
+        var mIdx = -1;
+        for (int i = 0; i < brands.Count; i++)
+        {
+            if (string.Equals(brands[i], make, StringComparison.OrdinalIgnoreCase)) { mIdx = i; break; }
+        }
+
+        if (mIdx >= 0)
+        {
+            MakePicker.SelectedIndex = mIdx;
+            _suppressPickers = false;
+            PopulateModelsForBrand(brands[mIdx]);
+            _suppressPickers = true;
+        }
+        else
+        {
+            MakePicker.SelectedItem = CustomOption;
+            MakeCustomEntry.Text = make;
+        }
+
+        var models = ModelPicker.ItemsSource as IList<string> ?? [];
+        if (!string.IsNullOrWhiteSpace(model))
+        {
+            var modIdx = -1;
+            for (int i = 0; i < models.Count; i++)
+            {
+                if (string.Equals(models[i], model, StringComparison.OrdinalIgnoreCase)) { modIdx = i; break; }
+            }
+            if (modIdx >= 0)
+                ModelPicker.SelectedIndex = modIdx;
+            else
+            {
+                ModelPicker.SelectedItem = CustomOption;
+                ModelCustomEntry.Text = model;
+            }
+        }
+        _suppressPickers = false;
+        UpdateCustomFallbackVisibility();
+    }
+
+    private void UpdateCustomFallbackVisibility()
+    {
+        var customMake = MakePicker.SelectedItem?.ToString() == CustomOption;
+        var customModel = ModelPicker.SelectedItem?.ToString() == CustomOption;
+        CustomMakeBox.IsVisible = customMake;
+        CustomModelBox.IsVisible = customModel;
+        CustomMakeModelGrid.IsVisible = customMake || customModel;
+    }
+
+    private void OnMakeSelected(object? sender, EventArgs e)
+    {
+        if (_suppressPickers) return;
+        var brand = MakePicker.SelectedItem?.ToString();
+        PopulateModelsForBrand(brand);
+        UpdateCustomFallbackVisibility();
+    }
+
+    private async void OnModelSelected(object? sender, EventArgs e)
+    {
+        if (_suppressPickers) return;
+        UpdateCustomFallbackVisibility();
+
+        var brand = MakePicker.SelectedItem?.ToString();
+        var model = ModelPicker.SelectedItem?.ToString();
+        if (string.IsNullOrWhiteSpace(brand) || brand == CustomOption ||
+            string.IsNullOrWhiteSpace(model) || model == CustomOption)
+        {
+            _currentVariants = [];
+            VariantPicker.ItemsSource = null;
+            _selectedCatalogModel = null;
+            VariantPreviewCard.IsVisible = false;
+            return;
+        }
+
+        await LoadVariantsForSelectionAsync(brand, model, forceRefresh: false);
+    }
+
+    private async void OnFetchSpecsClicked(object? sender, EventArgs e)
+    {
+        var brand = MakePicker.SelectedItem?.ToString();
+        var model = ModelPicker.SelectedItem?.ToString();
+        await LoadVariantsForSelectionAsync(brand, model, forceRefresh: true);
+    }
+
+    private async Task LoadVariantsForSelectionAsync(string? brand, string? model, bool forceRefresh)
+    {
+        FetchSpecsBtn.IsEnabled = false;
+        FetchSpecsBtn.Text = "Loading…";
+        CatalogStatusLabel.Text = "Fetching latest Indian car specs…";
+
+        try
+        {
+            var (dataset, status, _) = await _catalogClient.LoadOrFetchAsync(forceRefresh);
+            _catalog = dataset;
+            CatalogStatusLabel.Text = status;
+
+            if (_catalog != null)
+            {
+                var prevMake = brand;
+                var prevModel = model;
+                PopulateMakes();
+                if (!string.IsNullOrWhiteSpace(prevMake) && prevMake != CustomOption)
+                {
+                    SelectMakeAndModel(prevMake, prevModel ?? string.Empty);
+                }
+            }
+
+            if (_catalog == null || string.IsNullOrWhiteSpace(brand) || brand == CustomOption ||
+                string.IsNullOrWhiteSpace(model) || model == CustomOption)
+            {
+                VariantPicker.ItemsSource = null;
+                VariantPreviewCard.IsVisible = false;
+                return;
+            }
+
+            _selectedCatalogModel = _catalog.Models.FirstOrDefault(m =>
+                string.Equals(m.Brand, brand, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(m.Name, model, StringComparison.OrdinalIgnoreCase));
+
+            if (_selectedCatalogModel == null || _selectedCatalogModel.Variants.Count == 0)
+            {
+                _currentVariants = [];
+                VariantPicker.ItemsSource = null;
+                VariantPreviewCard.IsVisible = false;
+                CatalogStatusLabel.Text = $"No variants listed for {brand} {model}. You can type Variant & Transmission below.";
+                return;
+            }
+
+            _currentVariants = _selectedCatalogModel.Variants;
+            _suppressPickers = true;
+            VariantPicker.ItemsSource = _currentVariants.Select(v => v.DisplayLabel).ToList();
+            VariantPicker.SelectedIndex = -1;
+            _suppressPickers = false;
+            CatalogStatusLabel.Text = $"Loaded {_currentVariants.Count} variants · {_catalog.Attribution}";
+        }
+        finally
+        {
+            FetchSpecsBtn.Text = "Fetch Specs";
+            FetchSpecsBtn.IsEnabled = true;
+        }
+    }
+
+    private void OnVariantSelected(object? sender, EventArgs e)
+    {
+        if (_suppressPickers || _selectedCatalogModel == null) return;
+        var idx = VariantPicker.SelectedIndex;
+        if (idx < 0 || idx >= _currentVariants.Count) return;
+
+        var variant = _currentVariants[idx];
+        var model = _selectedCatalogModel;
+        var settings = _state.Settings;
+
+        VariantEntry.Text = variant.TrimName;
+        TransmissionEntry.Text = variant.Transmission;
+
+        if (string.IsNullOrWhiteSpace(NameEntry.Text))
+            NameEntry.Text = $"{model.Name} {variant.TrimName}".Trim();
+
+        TypePicker.SelectedIndex = (int)IndianCarCatalogService.MapVehicleType(model.BodyStyle, model.BodyType);
+
+        if (IndianCarCatalogService.IsLikelyFactoryBiFuelCng(variant.Fuel))
+        {
+            FuelPicker.SelectedIndex = (int)FuelType.Petrol;
+            BiFuelSwitch.IsToggled = true;
+            SecondaryTankGrid.IsVisible = true;
+            Fuel2Picker.SelectedIndex = (int)FuelType.Cng;
+        }
+        else
+        {
+            FuelPicker.SelectedIndex = (int)IndianCarCatalogService.MapFuelType(variant.Fuel);
+            BiFuelSwitch.IsToggled = false;
+            SecondaryTankGrid.IsVisible = false;
+        }
+
+        if (model.FuelTankL is > 0 && !string.Equals(variant.Fuel, "electric", StringComparison.OrdinalIgnoreCase))
+        {
+            CapacityEntry.Text = UnitConverter.FromLiters(model.FuelTankL.Value, settings.VolumeUnit)
+                .ToString("0.#", CultureInfo.InvariantCulture);
+        }
+
+        var summary = IndianCarCatalogService.BuildSpecsSummary(model, variant);
+        VariantPreviewLabel.Text = summary;
+        VariantPreviewCard.IsVisible = !string.IsNullOrWhiteSpace(summary);
+
+        if (string.IsNullOrWhiteSpace(NotesEditor.Text) && !string.IsNullOrWhiteSpace(summary))
+            NotesEditor.Text = summary;
     }
 
     private void BuildSwatches()
@@ -166,14 +418,22 @@ public partial class VehicleEditorPage : ContentPage
                 return;
             }
 
+            var selectedMake = MakePicker.SelectedItem?.ToString();
+            var make = selectedMake == CustomOption ? (MakeCustomEntry.Text?.Trim() ?? string.Empty) : (selectedMake ?? string.Empty);
+
+            var selectedModel = ModelPicker.SelectedItem?.ToString();
+            var model = selectedModel == CustomOption ? (ModelCustomEntry.Text?.Trim() ?? string.Empty) : (selectedModel ?? string.Empty);
+
             var settings = _state.Settings;
             var v = _editing ?? new Vehicle();
             v.Name = name;
             v.Type = (VehicleType)Math.Max(0, TypePicker.SelectedIndex);
             v.PlateNumber = PlateEntry.Text?.Trim() ?? string.Empty;
             v.Vin = VinEntry.Text?.Trim().ToUpperInvariant() ?? string.Empty;
-            v.Make = MakeEntry.Text?.Trim() ?? string.Empty;
-            v.Model = ModelEntry.Text?.Trim() ?? string.Empty;
+            v.Make = make;
+            v.Model = model;
+            v.Variant = VariantEntry.Text?.Trim() ?? string.Empty;
+            v.Transmission = TransmissionEntry.Text?.Trim() ?? string.Empty;
             v.Year = year;
             v.ColorHex = _selectedColor;
             v.PrimaryFuelType = (FuelType)Math.Max(0, FuelPicker.SelectedIndex);
@@ -221,7 +481,7 @@ public partial class VehicleEditorPage : ContentPage
             await DisplayAlertAsync("Cannot Delete", "You must keep at least one vehicle.", "OK");
             return;
         }
-        var confirm = await DisplayAlertAsync("Delete Vehicle", $"Delete '{_editing.Name}' and ALL its fuel, service, vault documents, and reminder records?", "Delete", "Cancel");
+        var confirm = await DisplayAlertAsync("Delete Vehicle", $"Delete '{_editing.Name}' and ALL its fuel, service, vault documents, planner tasks, checklists, and reminder records?", "Delete", "Cancel");
         if (!confirm) return;
 
         foreach (var f in _newPickedFiles) _state.Attachments.TryDelete(f);

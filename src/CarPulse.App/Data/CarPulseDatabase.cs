@@ -33,19 +33,19 @@ public sealed class CarPulseDatabase
             await conn.CreateTableAsync<VehicleDocumentRow>();
             await conn.CreateTableAsync<VehicleSpecsRow>();
             await conn.CreateTableAsync<TyreLogRow>();
+            await conn.CreateTableAsync<PlannerTaskRow>();
+            await conn.CreateTableAsync<ChecklistRow>();
 
             // Seed default categories once, and ensure newly added built-in categories exist for upgraded installs.
-            if (await conn.Table<ExpenseCategoryRow>().CountAsync() == 0)
-            {
-                var defaults = ExpenseCategory.CreateDefaults().Select(ExpenseCategoryRow.FromDomain);
-                await conn.InsertAllAsync(defaults);
-            }
-            else if (await conn.FindAsync<ExpenseCategoryRow>("srv_other") == null)
-            {
-                var srvOther = ExpenseCategory.CreateDefaults().FirstOrDefault(c => c.Id == "srv_other");
-                if (srvOther != null)
-                    await conn.InsertAsync(ExpenseCategoryRow.FromDomain(srvOther));
-            }
+            var existingCatIds = (await conn.Table<ExpenseCategoryRow>().ToListAsync())
+                .Select(c => c.Id)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var missingDefaults = ExpenseCategory.CreateDefaults()
+                .Where(c => !existingCatIds.Contains(c.Id))
+                .Select(ExpenseCategoryRow.FromDomain)
+                .ToList();
+            if (missingDefaults.Count > 0)
+                await conn.InsertAllAsync(missingDefaults);
 
             // Ensure there is at least one vehicle ready on first launch
             if (await conn.Table<VehicleRow>().CountAsync() == 0)
@@ -108,6 +108,8 @@ public sealed class CarPulseDatabase
         await conn.ExecuteAsync("DELETE FROM documents WHERE VehicleId = ?", vehicleId);
         await conn.ExecuteAsync("DELETE FROM vehicle_specs WHERE VehicleId = ?", vehicleId);
         await conn.ExecuteAsync("DELETE FROM tyre_logs WHERE VehicleId = ?", vehicleId);
+        await conn.ExecuteAsync("DELETE FROM planner_tasks WHERE VehicleId = ?", vehicleId);
+        await conn.ExecuteAsync("DELETE FROM checklists WHERE VehicleId = ?", vehicleId);
         await conn.DeleteAsync<VehicleRow>(vehicleId);
     }
 
@@ -387,6 +389,74 @@ public sealed class CarPulseDatabase
         await conn.DeleteAsync<TyreLogRow>(id);
     }
 
+    // Planner Tasks
+    public async Task<List<PlannerTask>> GetPlannerTasksAsync(string vehicleId)
+    {
+        var conn = await GetConnectionAsync();
+        var rows = await conn.Table<PlannerTaskRow>()
+            .Where(t => t.VehicleId == vehicleId)
+            .OrderBy(t => t.Status)
+            .ThenByDescending(t => t.Priority)
+            .ThenByDescending(t => t.CreatedAtUtc)
+            .ToListAsync();
+        return rows.Select(r => r.ToDomain()).ToList();
+    }
+
+    public async Task SavePlannerTaskAsync(PlannerTask task)
+    {
+        var conn = await GetConnectionAsync();
+        await conn.InsertOrReplaceAsync(PlannerTaskRow.FromDomain(task));
+    }
+
+    public async Task DeletePlannerTaskAsync(string id)
+    {
+        var conn = await GetConnectionAsync();
+        await conn.DeleteAsync<PlannerTaskRow>(id);
+    }
+
+    // Checklists
+    public async Task<List<Checklist>> GetChecklistsAsync(string vehicleId)
+    {
+        var conn = await GetConnectionAsync();
+        var rows = await conn.Table<ChecklistRow>()
+            .Where(c => c.VehicleId == vehicleId)
+            .OrderBy(c => c.CreatedAtUtc)
+            .ToListAsync();
+        if (rows.Count == 0)
+        {
+            var defaults = ChecklistDefaults.CreateForVehicle(vehicleId);
+            await conn.InsertAllAsync(defaults.Select(ChecklistRow.FromDomain));
+            return defaults;
+        }
+        return rows.Select(r => r.ToDomain()).ToList();
+    }
+
+    public async Task SaveChecklistAsync(Checklist checklist)
+    {
+        var conn = await GetConnectionAsync();
+        await conn.InsertOrReplaceAsync(ChecklistRow.FromDomain(checklist));
+    }
+
+    public async Task DeleteChecklistAsync(string id)
+    {
+        var conn = await GetConnectionAsync();
+        await conn.DeleteAsync<ChecklistRow>(id);
+    }
+
+    public async Task RestoreDefaultChecklistsAsync(string vehicleId)
+    {
+        var conn = await GetConnectionAsync();
+        var existing = (await conn.Table<ChecklistRow>().Where(c => c.VehicleId == vehicleId).ToListAsync())
+            .Select(c => c.Title.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var toAdd = ChecklistDefaults.CreateForVehicle(vehicleId)
+            .Where(c => !existing.Contains(c.Title.Trim()))
+            .Select(ChecklistRow.FromDomain)
+            .ToList();
+        if (toAdd.Count > 0)
+            await conn.InsertAllAsync(toAdd);
+    }
+
     // Latest Odometer across fuel + expenses + trips + vehicle baseline (lightweight SQL MAX)
     public async Task<double> GetLatestOdometerKmAsync(Vehicle vehicle)
     {
@@ -414,7 +484,9 @@ public sealed class CarPulseDatabase
             Trips = (await conn.Table<TripEntryRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
             Documents = (await conn.Table<VehicleDocumentRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
             Specs = (await conn.Table<VehicleSpecsRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
-            TyreLogs = (await conn.Table<TyreLogRow>().ToListAsync()).Select(r => r.ToDomain()).ToList()
+            TyreLogs = (await conn.Table<TyreLogRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
+            PlannerTasks = (await conn.Table<PlannerTaskRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
+            Checklists = (await conn.Table<ChecklistRow>().ToListAsync()).Select(r => r.ToDomain()).ToList()
         };
     }
 
@@ -433,6 +505,8 @@ public sealed class CarPulseDatabase
             syncConn.DeleteAll<VehicleDocumentRow>();
             syncConn.DeleteAll<VehicleSpecsRow>();
             syncConn.DeleteAll<TyreLogRow>();
+            syncConn.DeleteAll<PlannerTaskRow>();
+            syncConn.DeleteAll<ChecklistRow>();
             syncConn.DeleteAll<VehicleRow>();
             syncConn.DeleteAll<ExpenseCategoryRow>();
 
@@ -449,6 +523,10 @@ public sealed class CarPulseDatabase
                 syncConn.InsertAll(backup.Specs.Select(VehicleSpecsRow.FromDomain));
             if (backup.TyreLogs.Count > 0)
                 syncConn.InsertAll(backup.TyreLogs.Select(TyreLogRow.FromDomain));
+            if (backup.PlannerTasks.Count > 0)
+                syncConn.InsertAll(backup.PlannerTasks.Select(PlannerTaskRow.FromDomain));
+            if (backup.Checklists.Count > 0)
+                syncConn.InsertAll(backup.Checklists.Select(ChecklistRow.FromDomain));
 
             foreach (var group in backup.FuelEntries.GroupBy(f => f.VehicleId))
             {

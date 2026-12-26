@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.7
+
+- **Switch cars from Home:** Tap the car name (or small down arrow) at the top of Home to switch between your vehicles right away or jump to Manage Vehicles.
+- **Maintenance Planner:** Added a Planner screen in the side menu to track upcoming fixes, projects, and upgrades across To Do, In Progress, and Done—with priority, estimated budget, and a one-tap "Log It" button.
+- **Upgrades & Mods category:** Separate "Mod" category for things like dashcams, seat covers, audio, alloys, and PPF so your routine maintenance cost stays accurate while total spend still counts them.
+- **Pre-trip & seasonal checklists:** Added 5 ready-to-use checklists (Highway Trip, Monsoon Prep, Summer Check, Before Service Center, and Emergency Kit) with progress bars, completion history, and custom items.
+- **Indian car dropdowns & online spec fill:** Add Vehicle now includes Indian brands and models right away, plus online fetching for variants, transmission, fuel type, tank size, and key specs (with a custom option for older or unlisted vehicles).
+
 ## v3.6.1
 
 - **Manual update check:** Added a "Check for Updates" button in Settings showing your current version and last-checked time, so you can check for a newer version anytime.

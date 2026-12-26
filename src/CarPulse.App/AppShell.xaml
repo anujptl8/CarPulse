@@ -43,6 +43,14 @@
         <ShellContent Title="Reminders" Route="reminders_drawer" ContentTemplate="{DataTemplate views:RemindersPage}" />
     </FlyoutItem>
 
+    <FlyoutItem Title="Planner" Icon="nav_planner.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Planner" Route="planner_drawer" ContentTemplate="{DataTemplate views:PlannerPage}" />
+    </FlyoutItem>
+
+    <FlyoutItem Title="Checklists" Icon="nav_checklist.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Checklists" Route="checklists_drawer" ContentTemplate="{DataTemplate views:ChecklistsPage}" />
+    </FlyoutItem>
+
     <FlyoutItem Title="Statistics" Icon="nav_stats.png" FlyoutDisplayOptions="AsSingleItem">
         <ShellContent Title="Statistics" Route="stats_drawer" ContentTemplate="{DataTemplate views:StatsPage}" />
     </FlyoutItem>

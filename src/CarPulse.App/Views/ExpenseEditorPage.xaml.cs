@@ -8,6 +8,8 @@ namespace CarPulse.App.Views;
 [QueryProperty(nameof(EntryId), "id")]
 [QueryProperty(nameof(PresetTitle), "title")]
 [QueryProperty(nameof(PresetCategoryId), "categoryId")]
+[QueryProperty(nameof(PresetGroup), "group")]
+[QueryProperty(nameof(PresetCost), "cost")]
 public partial class ExpenseEditorPage : ContentPage
 {
     private readonly AppStateService _state;
@@ -24,6 +26,8 @@ public partial class ExpenseEditorPage : ContentPage
     public string EntryId { get; set; } = string.Empty;
     public string PresetTitle { get; set; } = string.Empty;
     public string PresetCategoryId { get; set; } = string.Empty;
+    public string PresetGroup { get; set; } = string.Empty;
+    public string PresetCost { get; set; } = string.Empty;
 
     public ExpenseEditorPage(AppStateService state)
     {
@@ -118,11 +122,17 @@ public partial class ExpenseEditorPage : ContentPage
                 var preset = allCats.FirstOrDefault(c => c.Id == PresetCategoryId);
                 if (preset != null) _group = preset.Group;
             }
+            else if (int.TryParse(PresetGroup, out var pg) && Enum.IsDefined(typeof(ExpenseGroup), pg))
+            {
+                _group = (ExpenseGroup)pg;
+            }
 
             UpdateGroupUi();
             await LoadCategoriesAsync(PresetCategoryId);
             if (!string.IsNullOrWhiteSpace(PresetTitle))
                 TitleEntry.Text = PresetTitle;
+            if (!string.IsNullOrWhiteSpace(PresetCost))
+                TotalCostEntry.Text = PresetCost;
         }
     }
 
@@ -143,7 +153,7 @@ public partial class ExpenseEditorPage : ContentPage
         var idleBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
         var idleFg = isDark ? Color.FromArgb("#F1F5F9") : Color.FromArgb("#0B1324");
 
-        foreach (var (btn, g) in new[] { (BtnService, ExpenseGroup.Service), (BtnPart, ExpenseGroup.Part), (BtnOther, ExpenseGroup.Other) })
+        foreach (var (btn, g) in new[] { (BtnService, ExpenseGroup.Service), (BtnPart, ExpenseGroup.Part), (BtnUpgrade, ExpenseGroup.Upgrade), (BtnOther, ExpenseGroup.Other) })
         {
             var sel = _group == g;
             btn.BackgroundColor = sel ? activeBg : idleBg;
@@ -151,7 +161,7 @@ public partial class ExpenseEditorPage : ContentPage
             btn.BorderColor = sel ? activeBg : idleBorder;
             btn.BorderWidth = 1;
         }
-        PartDetailsCard.IsVisible = _group == ExpenseGroup.Part;
+        PartDetailsCard.IsVisible = _group == ExpenseGroup.Part || _group == ExpenseGroup.Upgrade;
     }
 
     private async void OnGroupClicked(object? sender, EventArgs e)

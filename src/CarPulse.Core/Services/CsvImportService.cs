@@ -252,6 +252,7 @@ public static class CsvImportService
         var group = groupText.ToLowerInvariant() switch
         {
             "part" or "parts" => ExpenseGroup.Part,
+            "upgrade" or "upgrades" or "mod" or "mods" => ExpenseGroup.Upgrade,
             "other" => ExpenseGroup.Other,
             _ => InferGroup(catName + " " + title)
         };
@@ -285,6 +286,8 @@ public static class CsvImportService
     private static ExpenseGroup InferGroup(string text)
     {
         var t = text.ToLowerInvariant();
+        if (t.Contains("dashcam") || t.Contains("seat cover") || t.Contains("alloy") || t.Contains("ppf") || t.Contains("ceramic") || t.Contains("amplifier") || t.Contains("woofer") || t.Contains("spoiler") || t.Contains("sunfilm") || t.Contains("upgrade") || t.Contains("mod "))
+            return ExpenseGroup.Upgrade;
         if (t.Contains("battery") || t.Contains("tyre") || t.Contains("tire") || t.Contains("brake") || t.Contains("wiper") || t.Contains("bulb") || t.Contains("part") || t.Contains("clutch") || t.Contains("belt"))
             return ExpenseGroup.Part;
         if (t.Contains("insurance") || t.Contains("parking") || t.Contains("toll") || t.Contains("tax") || t.Contains("fine") || t.Contains("registration") || t.Contains("rto") || t.Contains("emission") || t.Contains("puc"))

@@ -41,6 +41,16 @@ public sealed class ExpenseCategory
         new() { Id = "oth_toll", Group = ExpenseGroup.Other, Name = "Tolls / FASTag", IconGlyph = "🛣", IsBuiltIn = true, SortOrder = 250 },
         new() { Id = "oth_accessory", Group = ExpenseGroup.Other, Name = "Accessories", IconGlyph = "🎧", IsBuiltIn = true, SortOrder = 260 },
         new() { Id = "oth_fine", Group = ExpenseGroup.Other, Name = "Fines / Fees", IconGlyph = "⚠", IsBuiltIn = true, SortOrder = 270 },
-        new() { Id = "oth_misc", Group = ExpenseGroup.Other, Name = "Miscellaneous", IconGlyph = "🧾", IsBuiltIn = true, SortOrder = 280 }
+        new() { Id = "oth_misc", Group = ExpenseGroup.Other, Name = "Miscellaneous", IconGlyph = "🧾", IsBuiltIn = true, SortOrder = 280 },
+
+        // Upgrades / Mods
+        new() { Id = "upg_audio", Group = ExpenseGroup.Upgrade, Name = "Audio / Infotainment", IconGlyph = "🔊", IsBuiltIn = true, SortOrder = 310 },
+        new() { Id = "upg_dashcam", Group = ExpenseGroup.Upgrade, Name = "Dashcam / Electronics", IconGlyph = "📷", IsBuiltIn = true, SortOrder = 320 },
+        new() { Id = "upg_interior", Group = ExpenseGroup.Upgrade, Name = "Interior / Seat Covers", IconGlyph = "💺", IsBuiltIn = true, SortOrder = 330 },
+        new() { Id = "upg_exterior", Group = ExpenseGroup.Upgrade, Name = "Exterior / PPF / Ceramic", IconGlyph = "🚘", IsBuiltIn = true, SortOrder = 340 },
+        new() { Id = "upg_lighting", Group = ExpenseGroup.Upgrade, Name = "Lighting Upgrades", IconGlyph = "🔦", IsBuiltIn = true, SortOrder = 350 },
+        new() { Id = "upg_wheels", Group = ExpenseGroup.Upgrade, Name = "Wheels / Alloys", IconGlyph = "🛞", IsBuiltIn = true, SortOrder = 360 },
+        new() { Id = "upg_perf", Group = ExpenseGroup.Upgrade, Name = "Performance / Suspension", IconGlyph = "⚡", IsBuiltIn = true, SortOrder = 370 },
+        new() { Id = "upg_other", Group = ExpenseGroup.Upgrade, Name = "Other Upgrade / Mod", IconGlyph = "🛠", IsBuiltIn = true, SortOrder = 380 }
     ];
 }

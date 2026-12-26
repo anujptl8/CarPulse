@@ -43,7 +43,8 @@ public enum ExpenseGroup
 {
     Service = 0,
     Part = 1,
-    Other = 2
+    Other = 2,
+    Upgrade = 3
 }
 
 public enum DashboardPeriod
@@ -74,5 +75,20 @@ public enum TimelineItemKind
     Fuel = 0,
     Service = 1,
     Part = 2,
-    Other = 3
+    Other = 3,
+    Upgrade = 4
+}
+
+public enum PlannerStatus
+{
+    ToDo = 0,
+    InProgress = 1,
+    Done = 2
+}
+
+public enum PlannerPriority
+{
+    Low = 0,
+    Medium = 1,
+    High = 2
 }

@@ -212,6 +212,7 @@ public sealed class MonthlySpendBarDrawable : IDrawable
     public IReadOnlyList<MonthlySpendBar> Bars { get; set; } = [];
     public Color FuelColor { get; set; } = Color.FromArgb("#14B8A6");
     public Color ServiceColor { get; set; } = Color.FromArgb("#38BDF8");
+    public Color UpgradeColor { get; set; } = Color.FromArgb("#A855F7");
     public Color OtherColor { get; set; } = Color.FromArgb("#F59E0B");
     public Color TextColor { get; set; } = Color.FromArgb("#94A3B8");
     public Color ValueTextColor { get; set; } = Color.FromArgb("#F8FAFC");
@@ -274,6 +275,13 @@ public sealed class MonthlySpendBarDrawable : IDrawable
             {
                 var bh = (float)(b.ServiceAndPartsCost / max) * plotH;
                 canvas.FillColor = ServiceColor;
+                canvas.FillRoundedRectangle(x, curY - bh, barW, bh, 3f);
+                curY -= bh;
+            }
+            if (b.UpgradeCost > 0)
+            {
+                var bh = (float)(b.UpgradeCost / max) * plotH;
+                canvas.FillColor = UpgradeColor;
                 canvas.FillRoundedRectangle(x, curY - bh, barW, bh, 3f);
                 curY -= bh;
             }

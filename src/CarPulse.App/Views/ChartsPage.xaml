@@ -58,10 +58,11 @@
                     <VerticalStackLayout Spacing="6">
                         <Grid ColumnDefinitions="*,Auto">
                             <Label Text="Monthly Spend (6M)" Style="{StaticResource SectionTitle}" />
-                            <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
-                                <Label Text="● Fuel" FontSize="10" TextColor="#00D4B6" />
-                                <Label Text="● Service" FontSize="10" TextColor="#38BDF8" />
-                                <Label Text="● Other" FontSize="10" TextColor="#F59E0B" />
+                            <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                                <Label Text="● Fuel" FontSize="9.5" TextColor="#00D4B6" />
+                                <Label Text="● Maint" FontSize="9.5" TextColor="#38BDF8" />
+                                <Label Text="● Mod" FontSize="9.5" TextColor="#A855F7" />
+                                <Label Text="● Other" FontSize="9.5" TextColor="#F59E0B" />
                             </HorizontalStackLayout>
                         </Grid>
                         <GraphicsView x:Name="SpendView" HeightRequest="195" />

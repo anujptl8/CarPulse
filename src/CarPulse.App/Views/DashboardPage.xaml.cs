@@ -89,7 +89,9 @@ public partial class DashboardPage : ContentPage
             if (vehicle.Year.HasValue) subParts.Add(vehicle.Year.Value.ToString());
             if (!string.IsNullOrWhiteSpace(vehicle.Make)) subParts.Add(vehicle.Make);
             if (!string.IsNullOrWhiteSpace(vehicle.Model)) subParts.Add(vehicle.Model);
+            if (!string.IsNullOrWhiteSpace(vehicle.Variant)) subParts.Add(vehicle.Variant);
             subParts.Add(vehicle.PrimaryFuelType.ToString());
+            if (!string.IsNullOrWhiteSpace(vehicle.Transmission)) subParts.Add(vehicle.Transmission);
             if (!string.IsNullOrWhiteSpace(vehicle.PlateNumber)) subParts.Add(vehicle.PlateNumber);
             VehicleSubtitleLabel.Text = string.Join(" · ", subParts);
 
@@ -135,7 +137,7 @@ public partial class DashboardPage : ContentPage
                 SpendSplitLabel.Text = $"{prevLabel}: {cur}{summary.PreviousPeriodSpend.Value:N0}";
             }
             else
-                SpendSplitLabel.Text = $"Fuel {cur}{summary.TotalFuelCost:N0} · Other {cur}{summary.TotalServiceCost + summary.TotalPartsCost + summary.TotalOtherCost:N0}";
+                SpendSplitLabel.Text = $"Fuel {cur}{summary.TotalFuelCost:N0} · Other {cur}{summary.TotalServiceCost + summary.TotalPartsCost + summary.TotalUpgradeCost + summary.TotalOtherCost:N0}";
 
             TotalCostPerKmLabel.Text = summary.TotalCostPerKm.HasValue
                 ? $"{cur}{UnitConverter.ConvertCostPerKmToDisplay(summary.TotalCostPerKm.Value, settings.DistanceUnit):0.00}/{dLabel}"
@@ -259,5 +261,35 @@ public partial class DashboardPage : ContentPage
         await MotionHelper.PulseFabAsync(FabBtn);
         await QuickAddSheet.OpenAsync();
     }
+    private async void OnSwitchVehicleTapped(object? sender, TappedEventArgs e)
+    {
+        var vehicles = await _state.Database.GetVehiclesAsync();
+        var active = _state.ActiveVehicle ?? await _state.EnsureActiveVehicleAsync();
+        const string manageOption = "+ Add / Manage Vehicles";
+
+        var labels = vehicles.Select(v =>
+        {
+            var prefix = v.Id == active.Id ? "✓ " : string.Empty;
+            var meta = string.Join(" · ", new[] { v.PrimaryFuelType.ToString(), v.PlateNumber }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            return $"{prefix}{v.Name}" + (string.IsNullOrWhiteSpace(meta) ? string.Empty : $" ({meta})");
+        }).ToList();
+        labels.Add(manageOption);
+
+        var picked = await DisplayActionSheetAsync("Switch Vehicle", "Cancel", null, [.. labels]);
+        if (string.IsNullOrWhiteSpace(picked) || picked == "Cancel") return;
+
+        if (picked == manageOption)
+        {
+            await Shell.Current.GoToAsync(nameof(VehiclesPage));
+            return;
+        }
+
+        var idx = labels.IndexOf(picked);
+        if (idx >= 0 && idx < vehicles.Count && vehicles[idx].Id != active.Id)
+        {
+            _state.SetActiveVehicle(vehicles[idx]);
+        }
+    }
+
     private async void OnManageRemindersClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync(nameof(RemindersPage));
 }

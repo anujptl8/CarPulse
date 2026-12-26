@@ -11,6 +11,8 @@ public sealed class VehicleRow
     public int Type { get; set; }
     public string Make { get; set; } = string.Empty;
     public string Model { get; set; } = string.Empty;
+    public string Variant { get; set; } = string.Empty;
+    public string Transmission { get; set; } = string.Empty;
     public int? Year { get; set; }
     public string PlateNumber { get; set; } = string.Empty;
     public string ColorHex { get; set; } = "#0D9488";
@@ -32,7 +34,7 @@ public sealed class VehicleRow
 
     public Vehicle ToDomain() => new()
     {
-        Id = Id, Name = Name, Type = (VehicleType)Type, Make = Make, Model = Model, Year = Year,
+        Id = Id, Name = Name, Type = (VehicleType)Type, Make = Make, Model = Model, Variant = Variant, Transmission = Transmission, Year = Year,
         PlateNumber = PlateNumber, ColorHex = ColorHex, Vin = Vin,
         PrimaryFuelType = (FuelType)PrimaryFuelType,
         SecondaryFuelType = SecondaryFuelType.HasValue ? (FuelType)SecondaryFuelType.Value : null,
@@ -49,7 +51,7 @@ public sealed class VehicleRow
 
     public static VehicleRow FromDomain(Vehicle v) => new()
     {
-        Id = v.Id, Name = v.Name, Type = (int)v.Type, Make = v.Make, Model = v.Model, Year = v.Year,
+        Id = v.Id, Name = v.Name, Type = (int)v.Type, Make = v.Make, Model = v.Model, Variant = v.Variant, Transmission = v.Transmission, Year = v.Year,
         PlateNumber = v.PlateNumber, ColorHex = v.ColorHex, Vin = v.Vin,
         PrimaryFuelType = (int)v.PrimaryFuelType,
         SecondaryFuelType = v.SecondaryFuelType.HasValue ? (int)v.SecondaryFuelType.Value : null,
@@ -411,5 +413,91 @@ public sealed class TyreLogRow
         FrontLeftTreadMm = t.FrontLeftTreadMm, FrontRightTreadMm = t.FrontRightTreadMm,
         RearLeftTreadMm = t.RearLeftTreadMm, RearRightTreadMm = t.RearRightTreadMm,
         Notes = t.Notes, CreatedAtUtc = t.CreatedAtUtc
+    };
+}
+
+[Table("planner_tasks")]
+public sealed class PlannerTaskRow
+{
+    [PrimaryKey] public string Id { get; set; } = string.Empty;
+    [Indexed] public string VehicleId { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public int Status { get; set; }
+    public int Priority { get; set; } = 1;
+    public int TargetGroup { get; set; }
+    public double? EstimatedCost { get; set; }
+    public DateTime? TargetDateUtc { get; set; }
+    public double? TargetOdometerKm { get; set; }
+    public string Notes { get; set; } = string.Empty;
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime? CompletedAtUtc { get; set; }
+
+    public PlannerTask ToDomain() => new()
+    {
+        Id = Id, VehicleId = VehicleId, Title = Title,
+        Status = (PlannerStatus)Status, Priority = (PlannerPriority)Priority,
+        TargetGroup = (ExpenseGroup)TargetGroup, EstimatedCost = EstimatedCost,
+        TargetDateUtc = VehicleRow.AsUtc(TargetDateUtc), TargetOdometerKm = TargetOdometerKm,
+        Notes = Notes, CreatedAtUtc = VehicleRow.AsUtc(CreatedAtUtc),
+        CompletedAtUtc = VehicleRow.AsUtc(CompletedAtUtc)
+    };
+
+    public static PlannerTaskRow FromDomain(PlannerTask t) => new()
+    {
+        Id = t.Id, VehicleId = t.VehicleId, Title = t.Title,
+        Status = (int)t.Status, Priority = (int)t.Priority,
+        TargetGroup = (int)t.TargetGroup, EstimatedCost = t.EstimatedCost,
+        TargetDateUtc = t.TargetDateUtc, TargetOdometerKm = t.TargetOdometerKm,
+        Notes = t.Notes, CreatedAtUtc = t.CreatedAtUtc, CompletedAtUtc = t.CompletedAtUtc
+    };
+}
+
+[Table("checklists")]
+public sealed class ChecklistRow
+{
+    [PrimaryKey] public string Id { get; set; } = string.Empty;
+    [Indexed] public string VehicleId { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Subtitle { get; set; } = string.Empty;
+    public string IconGlyph { get; set; } = "✓";
+    public string ItemsJson { get; set; } = "[]";
+    public DateTime? LastCompletedAtUtc { get; set; }
+    public double? LastCompletedOdometerKm { get; set; }
+    public int CompletedCount { get; set; }
+    public bool IsBuiltIn { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+
+    public Checklist ToDomain()
+    {
+        List<ChecklistItem> items;
+        try
+        {
+            items = System.Text.Json.JsonSerializer.Deserialize<List<ChecklistItem>>(ItemsJson) ?? [];
+        }
+        catch
+        {
+            items = [];
+        }
+
+        return new Checklist
+        {
+            Id = Id, VehicleId = VehicleId, Title = Title, Subtitle = Subtitle,
+            IconGlyph = IconGlyph, Items = items,
+            LastCompletedAtUtc = VehicleRow.AsUtc(LastCompletedAtUtc),
+            LastCompletedOdometerKm = LastCompletedOdometerKm,
+            CompletedCount = CompletedCount, IsBuiltIn = IsBuiltIn,
+            CreatedAtUtc = VehicleRow.AsUtc(CreatedAtUtc)
+        };
+    }
+
+    public static ChecklistRow FromDomain(Checklist c) => new()
+    {
+        Id = c.Id, VehicleId = c.VehicleId, Title = c.Title, Subtitle = c.Subtitle,
+        IconGlyph = c.IconGlyph,
+        ItemsJson = System.Text.Json.JsonSerializer.Serialize(c.Items ?? []),
+        LastCompletedAtUtc = c.LastCompletedAtUtc,
+        LastCompletedOdometerKm = c.LastCompletedOdometerKm,
+        CompletedCount = c.CompletedCount, IsBuiltIn = c.IsBuiltIn,
+        CreatedAtUtc = c.CreatedAtUtc
     };
 }

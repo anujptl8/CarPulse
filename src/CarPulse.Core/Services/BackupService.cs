@@ -18,6 +18,8 @@ public sealed class CarPulseBackup
     public List<VehicleDocument> Documents { get; set; } = [];
     public List<VehicleSpecs> Specs { get; set; } = [];
     public List<TyreLog> TyreLogs { get; set; } = [];
+    public List<PlannerTask> PlannerTasks { get; set; } = [];
+    public List<Checklist> Checklists { get; set; } = [];
 }
 
 public static class BackupService
@@ -49,6 +51,8 @@ public static class BackupService
         backup.Documents ??= [];
         backup.Specs ??= [];
         backup.TyreLogs ??= [];
+        backup.PlannerTasks ??= [];
+        backup.Checklists ??= [];
         return backup;
     }
 }

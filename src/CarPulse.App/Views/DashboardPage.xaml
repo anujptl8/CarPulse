@@ -10,10 +10,25 @@
             <ScrollView>
                 <VerticalStackLayout x:Name="RootStack" Padding="14,10,14,96" Spacing="12">
 
-                    <!-- Vehicle Header -->
+                    <!-- Vehicle Header (tap to switch vehicle) -->
                     <VerticalStackLayout Spacing="1">
-                        <Label x:Name="VehicleNameLabel" Text="My Car" FontFamily="OpenSansSemibold" FontSize="24" />
-                        <Label x:Name="VehicleSubtitleLabel" Text="Tap ☰ → Vehicles to manage" Style="{StaticResource MutedLabel}" />
+                        <HorizontalStackLayout Spacing="6" HorizontalOptions="Start">
+                            <HorizontalStackLayout.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnSwitchVehicleTapped" />
+                            </HorizontalStackLayout.GestureRecognizers>
+                            <Label x:Name="VehicleNameLabel" Text="My Car" FontFamily="OpenSansSemibold" FontSize="24" VerticalOptions="Center" />
+                            <Border BackgroundColor="{AppThemeBinding Light={StaticResource SecondaryBtnLight}, Dark={StaticResource SecondaryBtnDark}}"
+                                    Stroke="{AppThemeBinding Light={StaticResource SecondaryBtnBorderLight}, Dark={StaticResource SecondaryBtnBorderDark}}"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 8"
+                                    Padding="6,1"
+                                    VerticalOptions="Center">
+                                <Label Text="▾" FontSize="13" FontFamily="OpenSansSemibold"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}"
+                                       VerticalTextAlignment="Center" />
+                            </Border>
+                        </HorizontalStackLayout>
+                        <Label x:Name="VehicleSubtitleLabel" Text="Tap car name to switch · ☰ for more" Style="{StaticResource MutedLabel}" />
                     </VerticalStackLayout>
 
                     <!-- Animated Stretching Period Toggle (1M / 3M / 6M / 1Y / All) -->
@@ -132,10 +147,11 @@
                         <VerticalStackLayout Spacing="6">
                             <Grid ColumnDefinitions="*,Auto">
                                 <Label Text="Monthly Spend (6M)" Style="{StaticResource SectionTitle}" />
-                                <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
-                                    <Label Text="● Fuel" FontSize="10" TextColor="#00D4B6" />
-                                    <Label Text="● Service" FontSize="10" TextColor="#38BDF8" />
-                                    <Label Text="● Other" FontSize="10" TextColor="#F59E0B" />
+                                <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                                    <Label Text="● Fuel" FontSize="9.5" TextColor="#00D4B6" />
+                                    <Label Text="● Maint" FontSize="9.5" TextColor="#38BDF8" />
+                                    <Label Text="● Mod" FontSize="9.5" TextColor="#A855F7" />
+                                    <Label Text="● Other" FontSize="9.5" TextColor="#F59E0B" />
                                 </HorizontalStackLayout>
                             </Grid>
                             <GraphicsView x:Name="SpendChartView" HeightRequest="160" />

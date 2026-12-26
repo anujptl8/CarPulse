@@ -12,12 +12,13 @@
             <SearchBar x:Name="SearchInput" Placeholder="Search stations, parts, mechanics, notes..." TextChanged="OnSearchChanged" />
         </Border>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="4">
-            <Button x:Name="BtnAll" Text="All" FontSize="11" Padding="4,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="All" />
-            <Button x:Name="BtnFuel" Grid.Column="1" Text="Fuel" FontSize="11" Padding="4,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Fuel" />
-            <Button x:Name="BtnService" Grid.Column="2" Text="Service" FontSize="11" Padding="4,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Service" />
-            <Button x:Name="BtnPart" Grid.Column="3" Text="Parts" FontSize="11" Padding="4,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Part" />
-            <Button x:Name="BtnOther" Grid.Column="4" Text="Other" FontSize="11" Padding="4,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Other" />
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*,*,*" ColumnSpacing="4">
+            <Button x:Name="BtnAll" Text="All" FontSize="10.5" Padding="2,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="All" />
+            <Button x:Name="BtnFuel" Grid.Column="1" Text="Fuel" FontSize="10.5" Padding="2,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Fuel" />
+            <Button x:Name="BtnService" Grid.Column="2" Text="Srv" FontSize="10.5" Padding="2,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Service" />
+            <Button x:Name="BtnPart" Grid.Column="3" Text="Part" FontSize="10.5" Padding="2,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Part" />
+            <Button x:Name="BtnUpgrade" Grid.Column="4" Text="Mod" FontSize="10.5" Padding="2,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Upgrade" />
+            <Button x:Name="BtnOther" Grid.Column="5" Text="Other" FontSize="10.5" Padding="2,6" MinimumHeightRequest="34" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Other" />
         </Grid>
 
         <CollectionView x:Name="FeedList" Grid.Row="2" SelectionMode="Single" SelectionChanged="OnSelectionChanged">

@@ -84,7 +84,7 @@ public static class HtmlReportService
         AppendCard(sb, "Weighted Avg", avgEff);
         AppendCard(sb, "Latest / Best", $"{latestEff} / {bestEff}");
         AppendCard(sb, "Total Spent", $"{rawCur}{summary.TotalSpend:N2}");
-        AppendCard(sb, "Fuel / Service / Other", $"{rawCur}{summary.TotalFuelCost:N0} / {rawCur}{summary.TotalServiceCost + summary.TotalPartsCost:N0} / {rawCur}{summary.TotalOtherCost:N0}");
+        AppendCard(sb, "Fuel / Maint / Mods / Other", $"{rawCur}{summary.TotalFuelCost:N0} / {rawCur}{summary.TotalServiceCost + summary.TotalPartsCost:N0} / {rawCur}{summary.TotalUpgradeCost:N0} / {rawCur}{summary.TotalOtherCost:N0}");
         AppendCard(sb, $"Distance ({dLabel})", $"{distDisp:N0}");
         AppendCard(sb, $"Total Cost / {dLabel}", costPerDist);
         sb.AppendLine("</div>");

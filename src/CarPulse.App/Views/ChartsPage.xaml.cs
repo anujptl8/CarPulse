@@ -141,6 +141,7 @@ public partial class ChartsPage : ContentPage
             new("Fuel", summary.TotalFuelCost, $"{cur}{summary.TotalFuelCost:N0}", Color.FromArgb("#00D4B6")),
             new("Service", summary.TotalServiceCost, $"{cur}{summary.TotalServiceCost:N0}", Color.FromArgb("#38BDF8")),
             new("Parts", summary.TotalPartsCost, $"{cur}{summary.TotalPartsCost:N0}", Color.FromArgb("#818CF8")),
+            new("Mods", summary.TotalUpgradeCost, $"{cur}{summary.TotalUpgradeCost:N0}", Color.FromArgb("#A855F7")),
             new("Other", summary.TotalOtherCost, $"{cur}{summary.TotalOtherCost:N0}", Color.FromArgb("#F59E0B"))
         ];
         _donutDraw.CenterTitle = "TOTAL";
@@ -176,6 +177,7 @@ public partial class ChartsPage : ContentPage
             var col = g.Group switch
             {
                 ExpenseGroup.Part => Color.FromArgb("#38BDF8"),
+                ExpenseGroup.Upgrade => Color.FromArgb("#A855F7"),
                 ExpenseGroup.Other => Color.FromArgb("#F59E0B"),
                 _ => Color.FromArgb("#818CF8")
             };

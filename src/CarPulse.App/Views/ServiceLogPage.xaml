@@ -41,11 +41,12 @@
             </VerticalStackLayout>
 
             <!-- Group Filter Chips -->
-            <Grid Grid.Row="2" ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
-                <Button x:Name="BtnAll" Text="All" FontSize="12" Padding="6,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="All" />
-                <Button x:Name="BtnService" Grid.Column="1" Text="Service" FontSize="12" Padding="6,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Service" />
-                <Button x:Name="BtnPart" Grid.Column="2" Text="Parts" FontSize="12" Padding="6,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Part" />
-                <Button x:Name="BtnOther" Grid.Column="3" Text="Other" FontSize="12" Padding="6,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Other" />
+            <Grid Grid.Row="2" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="5">
+                <Button x:Name="BtnAll" Text="All" FontSize="11" Padding="3,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="All" />
+                <Button x:Name="BtnService" Grid.Column="1" Text="Service" FontSize="11" Padding="3,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Service" />
+                <Button x:Name="BtnPart" Grid.Column="2" Text="Parts" FontSize="11" Padding="3,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Part" />
+                <Button x:Name="BtnUpgrade" Grid.Column="3" Text="Mods" FontSize="11" Padding="3,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Upgrade" />
+                <Button x:Name="BtnOther" Grid.Column="4" Text="Other" FontSize="11" Padding="3,6" MinimumHeightRequest="36" CornerRadius="10" Clicked="OnFilterClicked" CommandParameter="Other" />
             </Grid>
 
             <CollectionView x:Name="ExpensesList" Grid.Row="3" SelectionMode="Single" SelectionChanged="OnSelectionChanged">

@@ -11,10 +11,11 @@
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="10">
                     <Label Text="Type &amp; Category" Style="{StaticResource SectionTitle}" />
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
-                        <Button x:Name="BtnService" Text="Service" FontSize="12" MinimumHeightRequest="38" Clicked="OnGroupClicked" CommandParameter="0" />
-                        <Button x:Name="BtnPart" Grid.Column="1" Text="Part" FontSize="12" MinimumHeightRequest="38" Clicked="OnGroupClicked" CommandParameter="1" />
-                        <Button x:Name="BtnOther" Grid.Column="2" Text="Other" FontSize="12" MinimumHeightRequest="38" Clicked="OnGroupClicked" CommandParameter="2" />
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="5">
+                        <Button x:Name="BtnService" Text="Service" FontSize="11.5" Padding="4,4" MinimumHeightRequest="38" Clicked="OnGroupClicked" CommandParameter="0" />
+                        <Button x:Name="BtnPart" Grid.Column="1" Text="Part" FontSize="11.5" Padding="4,4" MinimumHeightRequest="38" Clicked="OnGroupClicked" CommandParameter="1" />
+                        <Button x:Name="BtnUpgrade" Grid.Column="2" Text="Mod" FontSize="11.5" Padding="4,4" MinimumHeightRequest="38" Clicked="OnGroupClicked" CommandParameter="3" />
+                        <Button x:Name="BtnOther" Grid.Column="3" Text="Other" FontSize="11.5" Padding="4,4" MinimumHeightRequest="38" Clicked="OnGroupClicked" CommandParameter="2" />
                     </Grid>
                     <Border Style="{StaticResource InputBox}">
                         <Picker x:Name="CategoryPicker" Title="Choose category" />

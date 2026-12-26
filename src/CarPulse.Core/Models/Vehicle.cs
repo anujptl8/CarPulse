@@ -7,6 +7,8 @@ public sealed class Vehicle
     public VehicleType Type { get; set; } = VehicleType.Car;
     public string Make { get; set; } = string.Empty;
     public string Model { get; set; } = string.Empty;
+    public string Variant { get; set; } = string.Empty;
+    public string Transmission { get; set; } = string.Empty;
     public int? Year { get; set; }
     public string PlateNumber { get; set; } = string.Empty;
     public string ColorHex { get; set; } = "#2563EB";
@@ -34,7 +36,8 @@ public sealed class Vehicle
             {
                 Year?.ToString(),
                 Make,
-                Model
+                Model,
+                Variant
             }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
             return string.IsNullOrWhiteSpace(subtitle) ? Name : $"{Name} ({subtitle})";

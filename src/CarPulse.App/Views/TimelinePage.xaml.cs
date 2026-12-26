@@ -105,6 +105,7 @@ public partial class TimelinePage : ContentPage
             var (kind, color) = e.Group switch
             {
                 ExpenseGroup.Part => (TimelineItemKind.Part, Color.FromArgb("#0284C7")),
+                ExpenseGroup.Upgrade => (TimelineItemKind.Upgrade, Color.FromArgb("#9333EA")),
                 ExpenseGroup.Other => (TimelineItemKind.Other, Color.FromArgb("#D97706")),
                 _ => (TimelineItemKind.Service, Color.FromArgb("#6366F1"))
             };
@@ -135,6 +136,7 @@ public partial class TimelinePage : ContentPage
             "Fuel" => _all.Where(i => i.Kind == TimelineItemKind.Fuel),
             "Service" => _all.Where(i => i.Kind == TimelineItemKind.Service),
             "Part" => _all.Where(i => i.Kind == TimelineItemKind.Part),
+            "Upgrade" => _all.Where(i => i.Kind == TimelineItemKind.Upgrade),
             "Other" => _all.Where(i => i.Kind == TimelineItemKind.Other),
             _ => _all
         };
@@ -178,7 +180,7 @@ public partial class TimelinePage : ContentPage
         var idleBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
         var idleFg = isDark ? Color.FromArgb("#F1F5F9") : Color.FromArgb("#0B1324");
 
-        foreach (var (btn, key) in new[] { (BtnAll, "All"), (BtnFuel, "Fuel"), (BtnService, "Service"), (BtnPart, "Part"), (BtnOther, "Other") })
+        foreach (var (btn, key) in new[] { (BtnAll, "All"), (BtnFuel, "Fuel"), (BtnService, "Service"), (BtnPart, "Part"), (BtnUpgrade, "Upgrade"), (BtnOther, "Other") })
         {
             var sel = _filter == key;
             btn.BackgroundColor = sel ? activeBg : idleBg;
