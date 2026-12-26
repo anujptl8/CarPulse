@@ -23,7 +23,14 @@ public partial class VehicleEditorPage : ContentPage
     private readonly List<string> _newPickedFiles = [];
     private bool _loaded;
     private bool _isSaving;
-    private bool _suppressPickers;
+    private int _suppressDepth;
+    private bool _isLoadingVariants;
+    private (string? Brand, string? Model, bool ForceRefresh)? _pendingCatalogLoad;
+    private string? _lastSelectedBrand;
+    private string? _lastSelectedModel;
+    private string _lastFuelFilter = AllFuelsOption;
+    private string? _loadedCatalogKey;
+    private bool _userChangedFuelFilter;
 
     private static readonly string[] Palette = ["#0D9488", "#0284C7", "#6366F1", "#E11D48", "#D97706", "#16A34A", "#64748B"];
 
@@ -93,9 +100,43 @@ public partial class VehicleEditorPage : ContentPage
         }
     }
 
-    private void PopulateMakes()
+    private void WithSuppressedPickers(Action action)
     {
-        _suppressPickers = true;
+        _suppressDepth++;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _suppressDepth--;
+        }
+    }
+
+    private static bool SameStringList(IList<string>? existing, List<string> target)
+    {
+        if (existing == null || existing.Count != target.Count) return false;
+        for (int i = 0; i < target.Count; i++)
+        {
+            if (!string.Equals(existing[i], target[i], StringComparison.Ordinal))
+                return false;
+        }
+        return true;
+    }
+
+    private static int FindIndexIgnoreCase(IList<string> list, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return -1;
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (string.Equals(list[i], value, StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+        return -1;
+    }
+
+    private List<string> BuildBrandList()
+    {
         var brands = new List<string>(IndianCarCatalogService.PopularBrandsOrdered);
         if (_catalog != null)
         {
@@ -104,13 +145,11 @@ public partial class VehicleEditorPage : ContentPage
                     brands.Add(b);
         }
         brands.Add(CustomOption);
-        MakePicker.ItemsSource = brands;
-        _suppressPickers = false;
+        return brands;
     }
 
-    private void PopulateModelsForBrand(string? brand)
+    private List<string> BuildModelsForBrand(string? brand)
     {
-        _suppressPickers = true;
         var models = new List<string>();
         if (!string.IsNullOrWhiteSpace(brand) && brand != CustomOption)
         {
@@ -128,15 +167,39 @@ public partial class VehicleEditorPage : ContentPage
         }
 
         models.Add(CustomOption);
-        ModelPicker.ItemsSource = models;
-        ModelPicker.SelectedIndex = -1;
-        _currentVariants = [];
-        FuelFilterPicker.ItemsSource = new List<string> { AllFuelsOption };
-        FuelFilterPicker.SelectedIndex = 0;
-        VariantPicker.ItemsSource = null;
-        _selectedCatalogModel = null;
-        VariantPreviewCard.IsVisible = false;
-        _suppressPickers = false;
+        return models;
+    }
+
+    private void PopulateMakes()
+    {
+        WithSuppressedPickers(() =>
+        {
+            var brands = BuildBrandList();
+            if (!SameStringList(MakePicker.ItemsSource as IList<string>, brands))
+                MakePicker.ItemsSource = brands;
+        });
+    }
+
+    private void PopulateModelsForBrand(string? brand)
+    {
+        WithSuppressedPickers(() =>
+        {
+            var models = BuildModelsForBrand(brand);
+            if (!SameStringList(ModelPicker.ItemsSource as IList<string>, models))
+                ModelPicker.ItemsSource = models;
+            ModelPicker.SelectedIndex = -1;
+            _lastSelectedModel = null;
+            _loadedCatalogKey = null;
+            _currentVariants = [];
+            var singleFuel = new List<string> { AllFuelsOption };
+            if (!SameStringList(FuelFilterPicker.ItemsSource as IList<string>, singleFuel))
+                FuelFilterPicker.ItemsSource = singleFuel;
+            FuelFilterPicker.SelectedIndex = 0;
+            _lastFuelFilter = AllFuelsOption;
+            VariantPicker.ItemsSource = null;
+            _selectedCatalogModel = null;
+            VariantPreviewCard.IsVisible = false;
+        });
     }
 
     private void SelectMakeAndModel(string make, string model)
@@ -147,45 +210,73 @@ public partial class VehicleEditorPage : ContentPage
             return;
         }
 
-        _suppressPickers = true;
-        var brands = MakePicker.ItemsSource as IList<string> ?? [];
-        var mIdx = -1;
-        for (int i = 0; i < brands.Count; i++)
+        WithSuppressedPickers(() =>
         {
-            if (string.Equals(brands[i], make, StringComparison.OrdinalIgnoreCase)) { mIdx = i; break; }
-        }
+            var brands = MakePicker.ItemsSource as IList<string> ?? [];
+            var mIdx = FindIndexIgnoreCase(brands, make);
 
-        if (mIdx >= 0)
-        {
-            MakePicker.SelectedIndex = mIdx;
-            _suppressPickers = false;
-            PopulateModelsForBrand(brands[mIdx]);
-            _suppressPickers = true;
-        }
-        else
-        {
-            MakePicker.SelectedItem = CustomOption;
-            MakeCustomEntry.Text = make;
-        }
-
-        var models = ModelPicker.ItemsSource as IList<string> ?? [];
-        if (!string.IsNullOrWhiteSpace(model))
-        {
-            var modIdx = -1;
-            for (int i = 0; i < models.Count; i++)
+            if (mIdx >= 0)
             {
-                if (string.Equals(models[i], model, StringComparison.OrdinalIgnoreCase)) { modIdx = i; break; }
+                MakePicker.SelectedIndex = mIdx;
+                _lastSelectedBrand = brands[mIdx];
+                PopulateModelsForBrand(brands[mIdx]);
             }
-            if (modIdx >= 0)
-                ModelPicker.SelectedIndex = modIdx;
             else
             {
-                ModelPicker.SelectedItem = CustomOption;
-                ModelCustomEntry.Text = model;
+                var customIdx = FindIndexIgnoreCase(brands, CustomOption);
+                if (customIdx >= 0) MakePicker.SelectedIndex = customIdx;
+                _lastSelectedBrand = CustomOption;
+                MakeCustomEntry.Text = make;
+                PopulateModelsForBrand(CustomOption);
             }
-        }
-        _suppressPickers = false;
+
+            var models = ModelPicker.ItemsSource as IList<string> ?? [];
+            if (!string.IsNullOrWhiteSpace(model))
+            {
+                var modIdx = FindIndexIgnoreCase(models, model);
+                if (modIdx >= 0)
+                {
+                    ModelPicker.SelectedIndex = modIdx;
+                    _lastSelectedModel = models[modIdx];
+                }
+                else
+                {
+                    var customModIdx = FindIndexIgnoreCase(models, CustomOption);
+                    if (customModIdx >= 0) ModelPicker.SelectedIndex = customModIdx;
+                    _lastSelectedModel = CustomOption;
+                    ModelCustomEntry.Text = model;
+                }
+            }
+        });
         UpdateCustomFallbackVisibility();
+    }
+
+    private void SyncMakeModelListsIfChanged(string? targetBrand, string? targetModel, List<string> brands, List<string> models)
+    {
+        if (!string.Equals(_lastSelectedBrand, targetBrand, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(_lastSelectedModel, targetModel, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        WithSuppressedPickers(() =>
+        {
+            if (!SameStringList(MakePicker.ItemsSource as IList<string>, brands))
+            {
+                MakePicker.ItemsSource = brands;
+                var bIdx = FindIndexIgnoreCase(brands, targetBrand);
+                if (bIdx >= 0) MakePicker.SelectedIndex = bIdx;
+            }
+
+            if (!string.IsNullOrWhiteSpace(targetBrand) && targetBrand != CustomOption &&
+                !SameStringList(ModelPicker.ItemsSource as IList<string>, models))
+            {
+                ModelPicker.ItemsSource = models;
+                var modIdx = FindIndexIgnoreCase(models, targetModel);
+                if (modIdx >= 0)
+                    ModelPicker.SelectedIndex = modIdx;
+                else
+                    ModelPicker.SelectedIndex = -1;
+            }
+        });
     }
 
     private void UpdateCustomFallbackVisibility()
@@ -199,122 +290,221 @@ public partial class VehicleEditorPage : ContentPage
 
     private void OnMakeSelected(object? sender, EventArgs e)
     {
-        if (_suppressPickers) return;
+        if (_suppressDepth > 0 || MakePicker.SelectedIndex < 0) return;
         var brand = MakePicker.SelectedItem?.ToString();
+        if (string.IsNullOrWhiteSpace(brand)) return;
+        if (string.Equals(brand, _lastSelectedBrand, StringComparison.OrdinalIgnoreCase)) return;
+
+        _lastSelectedBrand = brand;
+        _userChangedFuelFilter = false;
         PopulateModelsForBrand(brand);
         UpdateCustomFallbackVisibility();
     }
 
     private async void OnModelSelected(object? sender, EventArgs e)
     {
-        if (_suppressPickers) return;
-        UpdateCustomFallbackVisibility();
+        if (_suppressDepth > 0 || ModelPicker.SelectedIndex < 0) return;
 
         var brand = MakePicker.SelectedItem?.ToString();
         var model = ModelPicker.SelectedItem?.ToString();
+        if (string.Equals(brand, _lastSelectedBrand, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(model, _lastSelectedModel, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _lastSelectedModel = model;
+        UpdateCustomFallbackVisibility();
+
         if (string.IsNullOrWhiteSpace(brand) || brand == CustomOption ||
             string.IsNullOrWhiteSpace(model) || model == CustomOption)
         {
+            _loadedCatalogKey = null;
             _currentVariants = [];
-            VariantPicker.ItemsSource = null;
+            WithSuppressedPickers(() => VariantPicker.ItemsSource = null);
             _selectedCatalogModel = null;
             VariantPreviewCard.IsVisible = false;
             return;
         }
 
-        await LoadVariantsForSelectionAsync(brand, model, forceRefresh: false);
+        try
+        {
+            await LoadVariantsForSelectionAsync(brand, model, forceRefresh: false);
+        }
+        catch (Exception ex)
+        {
+            CatalogStatusLabel.Text = $"Could not load variants: {ex.Message}";
+        }
     }
 
     private async void OnFetchSpecsClicked(object? sender, EventArgs e)
     {
-        var brand = MakePicker.SelectedItem?.ToString();
-        var model = ModelPicker.SelectedItem?.ToString();
-        await LoadVariantsForSelectionAsync(brand, model, forceRefresh: true);
+        try
+        {
+            var brand = MakePicker.SelectedItem?.ToString();
+            var model = ModelPicker.SelectedItem?.ToString();
+            await LoadVariantsForSelectionAsync(brand, model, forceRefresh: true);
+        }
+        catch (Exception ex)
+        {
+            CatalogStatusLabel.Text = $"Could not fetch specs: {ex.Message}";
+        }
     }
 
     private async Task LoadVariantsForSelectionAsync(string? brand, string? model, bool forceRefresh)
     {
+        if (_isLoadingVariants)
+        {
+            _pendingCatalogLoad = (brand, model, forceRefresh);
+            return;
+        }
+
+        var initialKey = BuildCatalogKey(brand, model);
+        if (!forceRefresh && _catalog != null && initialKey != null &&
+            string.Equals(initialKey, _loadedCatalogKey, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _isLoadingVariants = true;
         FetchSpecsBtn.IsEnabled = false;
         FetchSpecsBtn.Text = "Loading…";
-        CatalogStatusLabel.Text = "Fetching latest Indian car specs…";
 
         try
         {
-            var (dataset, status, _) = await _catalogClient.LoadOrFetchAsync(forceRefresh);
-            _catalog = dataset;
-            CatalogStatusLabel.Text = status;
-
-            if (_catalog != null)
+            var next = (Brand: brand, Model: model, ForceRefresh: forceRefresh);
+            while (true)
             {
-                var prevMake = brand;
-                var prevModel = model;
-                PopulateMakes();
-                if (!string.IsNullOrWhiteSpace(prevMake) && prevMake != CustomOption)
+                _pendingCatalogLoad = null;
+                var reqBrand = next.Brand;
+                var reqModel = next.Model;
+                var reqForce = next.ForceRefresh;
+
+                CatalogStatusLabel.Text = "Fetching latest Indian car specs…";
+
+                var (dataset, status, _) = await _catalogClient.LoadOrFetchAsync(reqForce);
+                _catalog = dataset;
+                CatalogStatusLabel.Text = status;
+
+                if (_catalog != null)
                 {
-                    SelectMakeAndModel(prevMake, prevModel ?? string.Empty);
+                    var brands = BuildBrandList();
+                    var models = BuildModelsForBrand(reqBrand);
+                    var needBrands = !SameStringList(MakePicker.ItemsSource as IList<string>, brands);
+                    var needModels = !string.IsNullOrWhiteSpace(reqBrand) && reqBrand != CustomOption &&
+                                     !SameStringList(ModelPicker.ItemsSource as IList<string>, models);
+                    if (needBrands || needModels)
+                    {
+                        var capturedBrand = reqBrand;
+                        var capturedModel = reqModel;
+                        MainThread.BeginInvokeOnMainThread(() =>
+                            SyncMakeModelListsIfChanged(capturedBrand, capturedModel, brands, models));
+                    }
                 }
+
+                // If user changed selection while loading, skip applying stale variants and process latest.
+                if (_pendingCatalogLoad is { } queued)
+                {
+                    next = queued;
+                    continue;
+                }
+
+                var reqKey = BuildCatalogKey(reqBrand, reqModel);
+                if (_catalog == null || reqKey == null)
+                {
+                    _loadedCatalogKey = null;
+                    _currentVariants = [];
+                    _selectedCatalogModel = null;
+                    WithSuppressedPickers(() => VariantPicker.ItemsSource = null);
+                    VariantPreviewCard.IsVisible = false;
+                    break;
+                }
+
+                _selectedCatalogModel = _catalog.Models.FirstOrDefault(m =>
+                    string.Equals(m.Brand, reqBrand, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(m.Name, reqModel, StringComparison.OrdinalIgnoreCase));
+
+                if (_selectedCatalogModel == null || _selectedCatalogModel.Variants.Count == 0)
+                {
+                    _loadedCatalogKey = reqKey;
+                    _currentVariants = [];
+                    var singleFuel = new List<string> { AllFuelsOption };
+                    WithSuppressedPickers(() =>
+                    {
+                        if (!SameStringList(FuelFilterPicker.ItemsSource as IList<string>, singleFuel))
+                            FuelFilterPicker.ItemsSource = singleFuel;
+                        FuelFilterPicker.SelectedIndex = 0;
+                        _lastFuelFilter = AllFuelsOption;
+                        VariantPicker.ItemsSource = null;
+                    });
+                    VariantPreviewCard.IsVisible = false;
+                    CatalogStatusLabel.Text = $"No variants listed for {reqBrand} {reqModel}. You can type Variant & Transmission below.";
+                    break;
+                }
+
+                var availableFuels = IndianCarCatalogService.GetAvailableFuels(_selectedCatalogModel);
+                var fuelOptions = new List<string> { AllFuelsOption };
+                fuelOptions.AddRange(availableFuels);
+
+                string preferredFuel = AllFuelsOption;
+                if (_userChangedFuelFilter &&
+                    availableFuels.Any(f => string.Equals(f, _lastFuelFilter, StringComparison.OrdinalIgnoreCase)))
+                {
+                    preferredFuel = availableFuels.First(f => string.Equals(f, _lastFuelFilter, StringComparison.OrdinalIgnoreCase));
+                }
+                else if (_editing != null)
+                {
+                    var editFuelName = _editing.PrimaryFuelType.ToString();
+                    var match = availableFuels.FirstOrDefault(f => string.Equals(f, editFuelName, StringComparison.OrdinalIgnoreCase));
+                    if (match != null) preferredFuel = match;
+                }
+
+                var fuelIdx = Math.Max(0, FindIndexIgnoreCase(fuelOptions, preferredFuel));
+                preferredFuel = fuelOptions[fuelIdx];
+
+                WithSuppressedPickers(() =>
+                {
+                    if (!SameStringList(FuelFilterPicker.ItemsSource as IList<string>, fuelOptions))
+                        FuelFilterPicker.ItemsSource = fuelOptions;
+                    FuelFilterPicker.SelectedIndex = fuelIdx;
+                    _lastFuelFilter = preferredFuel;
+                });
+
+                _loadedCatalogKey = reqKey;
+                ApplyFuelFilterAndPopulateVariants(preferredFuel);
+
+                if (_pendingCatalogLoad is { } nextAfter)
+                {
+                    next = nextAfter;
+                    continue;
+                }
+                break;
             }
-
-            if (_catalog == null || string.IsNullOrWhiteSpace(brand) || brand == CustomOption ||
-                string.IsNullOrWhiteSpace(model) || model == CustomOption)
-            {
-                VariantPicker.ItemsSource = null;
-                VariantPreviewCard.IsVisible = false;
-                return;
-            }
-
-            _selectedCatalogModel = _catalog.Models.FirstOrDefault(m =>
-                string.Equals(m.Brand, brand, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(m.Name, model, StringComparison.OrdinalIgnoreCase));
-
-            if (_selectedCatalogModel == null || _selectedCatalogModel.Variants.Count == 0)
-            {
-                _currentVariants = [];
-                _suppressPickers = true;
-                FuelFilterPicker.ItemsSource = new List<string> { AllFuelsOption };
-                FuelFilterPicker.SelectedIndex = 0;
-                VariantPicker.ItemsSource = null;
-                _suppressPickers = false;
-                VariantPreviewCard.IsVisible = false;
-                CatalogStatusLabel.Text = $"No variants listed for {brand} {model}. You can type Variant & Transmission below.";
-                return;
-            }
-
-            var availableFuels = IndianCarCatalogService.GetAvailableFuels(_selectedCatalogModel);
-            var fuelOptions = new List<string> { AllFuelsOption };
-            fuelOptions.AddRange(availableFuels);
-
-            string preferredFuel = AllFuelsOption;
-            if (_editing != null)
-            {
-                var editFuelName = _editing.PrimaryFuelType.ToString();
-                var match = availableFuels.FirstOrDefault(f => string.Equals(f, editFuelName, StringComparison.OrdinalIgnoreCase));
-                if (match != null) preferredFuel = match;
-            }
-            else if (FuelFilterPicker.SelectedItem is string existingPick &&
-                     availableFuels.Any(f => string.Equals(f, existingPick, StringComparison.OrdinalIgnoreCase)))
-            {
-                preferredFuel = existingPick;
-            }
-
-            _suppressPickers = true;
-            FuelFilterPicker.ItemsSource = fuelOptions;
-            FuelFilterPicker.SelectedItem = preferredFuel;
-            _suppressPickers = false;
-
-            ApplyFuelFilterAndPopulateVariants(preferredFuel);
+        }
+        catch (Exception ex)
+        {
+            CatalogStatusLabel.Text = $"Could not load specs: {ex.Message}";
         }
         finally
         {
+            _isLoadingVariants = false;
             FetchSpecsBtn.Text = "Fetch Specs";
             FetchSpecsBtn.IsEnabled = true;
         }
     }
 
+    private static string? BuildCatalogKey(string? brand, string? model)
+    {
+        if (string.IsNullOrWhiteSpace(brand) || brand == CustomOption ||
+            string.IsNullOrWhiteSpace(model) || model == CustomOption)
+            return null;
+        return $"{brand.Trim()}|{model.Trim()}";
+    }
+
     private void OnFuelFilterSelected(object? sender, EventArgs e)
     {
-        if (_suppressPickers) return;
+        if (_suppressDepth > 0 || FuelFilterPicker.SelectedIndex < 0) return;
         var fuel = FuelFilterPicker.SelectedItem?.ToString() ?? AllFuelsOption;
+        if (string.Equals(fuel, _lastFuelFilter, StringComparison.OrdinalIgnoreCase)) return;
+
+        _lastFuelFilter = fuel;
+        _userChangedFuelFilter = true;
         ApplyFuelFilterAndPopulateVariants(fuel);
     }
 
@@ -323,15 +513,16 @@ public partial class VehicleEditorPage : ContentPage
         if (_selectedCatalogModel == null)
         {
             _currentVariants = [];
-            VariantPicker.ItemsSource = null;
+            WithSuppressedPickers(() => VariantPicker.ItemsSource = null);
             return;
         }
 
         _currentVariants = IndianCarCatalogService.FilterVariantsByFuel(_selectedCatalogModel, fuelFilter);
-        _suppressPickers = true;
-        VariantPicker.ItemsSource = _currentVariants.Select(v => v.DisplayLabel).ToList();
-        VariantPicker.SelectedIndex = -1;
-        _suppressPickers = false;
+        WithSuppressedPickers(() =>
+        {
+            VariantPicker.ItemsSource = _currentVariants.Select(v => v.DisplayLabel).ToList();
+            VariantPicker.SelectedIndex = -1;
+        });
         VariantPreviewCard.IsVisible = false;
 
         var fuelText = string.Equals(fuelFilter, AllFuelsOption, StringComparison.OrdinalIgnoreCase)
@@ -345,7 +536,7 @@ public partial class VehicleEditorPage : ContentPage
 
     private void OnVariantSelected(object? sender, EventArgs e)
     {
-        if (_suppressPickers || _selectedCatalogModel == null) return;
+        if (_suppressDepth > 0 || _selectedCatalogModel == null) return;
         var idx = VariantPicker.SelectedIndex;
         if (idx < 0 || idx >= _currentVariants.Count) return;
 

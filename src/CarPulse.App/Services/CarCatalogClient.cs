@@ -26,14 +26,16 @@ public sealed class CarCatalogClient
 
             CatalogDataset? current = null;
             List<CatalogModel>? historical = null;
+            var currentPath = CurrentCachePath;
+            var historicalPath = HistoricalCachePath;
 
             if (!forceRefresh)
             {
-                current = await TryLoadCachedCurrentAsync();
-                historical = await TryLoadCachedHistoricalAsync();
+                current = await TryLoadCachedCurrentAsync(currentPath);
+                historical = await TryLoadCachedHistoricalAsync(historicalPath);
                 if (current != null && historical is { Count: > 0 })
                 {
-                    _memoryCache = IndianCarCatalogService.MergeCatalogs(current, historical);
+                    _memoryCache = await Task.Run(() => IndianCarCatalogService.MergeCatalogs(current, historical));
                     return (_memoryCache, $"Cached ({_memoryCache.DataAsOf}) · {_memoryCache.Attribution}", true);
                 }
             }
@@ -42,7 +44,7 @@ public sealed class CarCatalogClient
             {
                 if (current != null || historical is { Count: > 0 })
                 {
-                    _memoryCache = IndianCarCatalogService.MergeCatalogs(current, historical);
+                    _memoryCache = await Task.Run(() => IndianCarCatalogService.MergeCatalogs(current, historical));
                     return (_memoryCache, "Offline — using cached India car catalog.", true);
                 }
                 return (_memoryCache, "Offline — showing built-in India brand & model list.", false);
@@ -58,39 +60,41 @@ public sealed class CarCatalogClient
             {
                 try
                 {
-                    var parsedCurrent = IndianCarCatalogService.ParseCatalogueJson(currentJson);
+                    var parsedCurrent = await Task.Run(() => IndianCarCatalogService.ParseCatalogueJson(currentJson));
                     if (parsedCurrent.Models.Count > 0)
                     {
-                        Directory.CreateDirectory(FileSystem.AppDataDirectory);
-                        await File.WriteAllTextAsync(CurrentCachePath, currentJson);
+                        var dir = Path.GetDirectoryName(currentPath);
+                        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                        await File.WriteAllTextAsync(currentPath, currentJson);
                         current = parsedCurrent;
                     }
                 }
                 catch { }
             }
-            current ??= await TryLoadCachedCurrentAsync();
+            current ??= await TryLoadCachedCurrentAsync(currentPath);
 
             var histCsv = await historicalTask;
             if (!string.IsNullOrWhiteSpace(histCsv))
             {
                 try
                 {
-                    var parsedHist = IndianCarCatalogService.ParseHistoricalCsv(histCsv);
+                    var parsedHist = await Task.Run(() => IndianCarCatalogService.ParseHistoricalCsv(histCsv));
                     if (parsedHist.Count > 0)
                     {
-                        Directory.CreateDirectory(FileSystem.AppDataDirectory);
-                        await File.WriteAllTextAsync(HistoricalCachePath, histCsv);
+                        var dir = Path.GetDirectoryName(historicalPath);
+                        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                        await File.WriteAllTextAsync(historicalPath, histCsv);
                         historical = parsedHist;
                     }
                 }
                 catch { }
             }
-            historical ??= await TryLoadCachedHistoricalAsync();
+            historical ??= await TryLoadCachedHistoricalAsync(historicalPath);
 
             if (current == null && (historical == null || historical.Count == 0))
                 return (_memoryCache, "Could not download car catalogs. Using built-in list.", _memoryCache != null);
 
-            _memoryCache = IndianCarCatalogService.MergeCatalogs(current, historical);
+            _memoryCache = await Task.Run(() => IndianCarCatalogService.MergeCatalogs(current, historical));
             var countLabel = $"{_memoryCache.Models.Count} models";
             var srcNote = historical is { Count: > 0 } ? "incl. older & diesel" : "current";
             return (_memoryCache, $"Updated ({countLabel}, {srcNote}) · {_memoryCache.Attribution}", false);
@@ -105,25 +109,25 @@ public sealed class CarCatalogClient
         }
     }
 
-    private async Task<CatalogDataset?> TryLoadCachedCurrentAsync()
+    private static async Task<CatalogDataset?> TryLoadCachedCurrentAsync(string path)
     {
-        if (!File.Exists(CurrentCachePath)) return null;
+        if (!File.Exists(path)) return null;
         try
         {
-            var json = await File.ReadAllTextAsync(CurrentCachePath);
-            var parsed = IndianCarCatalogService.ParseCatalogueJson(json);
+            var json = await File.ReadAllTextAsync(path);
+            var parsed = await Task.Run(() => IndianCarCatalogService.ParseCatalogueJson(json));
             return parsed.Models.Count > 0 ? parsed : null;
         }
         catch { return null; }
     }
 
-    private async Task<List<CatalogModel>?> TryLoadCachedHistoricalAsync()
+    private static async Task<List<CatalogModel>?> TryLoadCachedHistoricalAsync(string path)
     {
-        if (!File.Exists(HistoricalCachePath)) return null;
+        if (!File.Exists(path)) return null;
         try
         {
-            var csv = await File.ReadAllTextAsync(HistoricalCachePath);
-            var parsed = IndianCarCatalogService.ParseHistoricalCsv(csv);
+            var csv = await File.ReadAllTextAsync(path);
+            var parsed = await Task.Run(() => IndianCarCatalogService.ParseHistoricalCsv(csv));
             return parsed.Count > 0 ? parsed : null;
         }
         catch { return null; }

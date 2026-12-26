@@ -158,6 +158,10 @@ public partial class VehicleSpecsPage : ContentPage
 
             FetchStatusLabel.Text = $"Loaded {model.Name} {picked.TrimName} ({dataset.Attribution}). Exact oil grade, fluids, wipers, bulbs & PSI aren't in public catalogs—verify from the manual below, then tap Save Cheat Sheet.";
         }
+        catch (Exception ex)
+        {
+            FetchStatusLabel.Text = $"Could not fetch specs: {ex.Message}";
+        }
         finally
         {
             FetchSpecsOnlineBtn.Text = "Fetch Specs Online";

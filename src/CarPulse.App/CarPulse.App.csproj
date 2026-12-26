@@ -20,8 +20,8 @@
 		<ApplicationId>com.carpulse.app</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>3.7.3</ApplicationDisplayVersion>
-		<ApplicationVersion>16</ApplicationVersion>
+		<ApplicationDisplayVersion>3.7.4</ApplicationDisplayVersion>
+		<ApplicationVersion>17</ApplicationVersion>
 
 		<AndroidPackageFormat>apk</AndroidPackageFormat>
 		<AndroidEnableProfiledAot Condition="'$(Configuration)' == 'Release'">true</AndroidEnableProfiledAot>

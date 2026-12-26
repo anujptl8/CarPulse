@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.7.4
+
+- **Fixed vehicle edit freeze:** Fixed a bug where editing a saved vehicle, changing the Make, and choosing a Model could freeze or crash the app after loading car specs once.
+- **Smoother car specs loading:** Loaded car model and variant lists in the background so dropdowns stay responsive and no longer reset your chosen model or fuel filter.
+- **Better error messages:** Added friendlier error messages if online car specs fail to load while editing a vehicle or checking Vehicle Specs.
+
 ## v3.7.3
 
 - **Fuel filter & older car variants:** Added a Fuel Type dropdown before Variant selection when adding or editing a vehicle, and added older road-legal models and diesel variants (including Brezza Diesel, Ford, Chevrolet, Fiat, and Datsun).
