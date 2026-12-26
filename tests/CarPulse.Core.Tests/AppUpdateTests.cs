@@ -134,4 +134,28 @@ public class AppUpdateTests
         Assert.NotNull(roundTrip);
         Assert.Equal("3.2", roundTrip!.LatestVersion);
     }
+
+    [Fact]
+    public void FindLatestUpdate_ParsesSingleLatestReleaseObject()
+    {
+        var singleJson = """
+        {
+          "tag_name": "v3.7.1",
+          "draft": false,
+          "prerelease": false,
+          "html_url": "https://github.com/anujptl8/CarPulse/releases/tag/v3.7.1",
+          "body": "Fuel filter and instant update checks",
+          "assets": [
+            { "name": "CarPulse-v3.7.1-arm64.apk", "size": 21000000, "browser_download_url": "https://github.com/anujptl8/CarPulse/releases/download/v3.7.1/CarPulse-v3.7.1-arm64.apk" },
+            { "name": "CarPulse-v3.7.1-arm64.apk.sha256", "size": 90, "browser_download_url": "https://github.com/anujptl8/CarPulse/releases/download/v3.7.1/CarPulse-v3.7.1-arm64.apk.sha256" }
+          ]
+        }
+        """;
+
+        var found = AppUpdateChecker.FindLatestUpdateFromReleasesJson(singleJson, "3.7.0", NowUtc);
+        Assert.NotNull(found);
+        Assert.Equal("3.7.1", found!.LatestVersion);
+        Assert.Equal("CarPulse-v3.7.1-arm64.apk", found.AssetName);
+        Assert.Null(AppUpdateChecker.FindLatestUpdateFromReleasesJson(singleJson, "3.7.1", NowUtc));
+    }
 }

@@ -33,7 +33,8 @@ public sealed class AppUpdateCoordinator
     private readonly SemaphoreSlim _checkLock = new(1, 1);
 
     private CancellationTokenSource? _downloadCts;
-    private bool _popupHandledThisSession;
+    private string _lastPromptedVersion = string.Empty;
+    private DateTime _lastAttemptUtc = DateTime.MinValue;
 
     public AvailableUpdate? AvailableUpdate { get; private set; }
     public UpdateDownloadPhase DownloadPhase { get; private set; } = UpdateDownloadPhase.Idle;
@@ -117,15 +118,35 @@ public sealed class AppUpdateCoordinator
             if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
                 return new UpdateCheckResult(UpdateCheckStatus.Offline, AvailableUpdate, "No internet connection. Connect and try again.");
 
-            var lastChecked = _settingsStore.LoadUpdateLastCheckUtc();
-            if (!force && !AppUpdateChecker.ShouldCheckNow(lastChecked, DateTime.UtcNow))
+            // Tiny anti-bounce cooldown (15s) instead of waiting for the next clock hour;
+            // ETag 304 responses do not consume GitHub's unauthenticated API rate limit.
+            var nowAttempt = DateTime.UtcNow;
+            if (!force && (nowAttempt - _lastAttemptUtc) < AppUpdateChecker.InstantCheckCooldown)
             {
                 return AvailableUpdate != null
                     ? new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, AvailableUpdate, $"Update available: v{AvailableUpdate.LatestVersion}.")
                     : new UpdateCheckResult(UpdateCheckStatus.UpToDate, null, $"You're on the latest version (v{currentVer}).");
             }
+            _lastAttemptUtc = nowAttempt;
 
-            using var resp = await CheckHttp.GetAsync(AppUpdateChecker.ReleasesApiUrl);
+            using var req = new HttpRequestMessage(HttpMethod.Get, AppUpdateChecker.LatestReleaseApiUrl);
+            req.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
+            var (savedEtag, savedAppVer) = _settingsStore.LoadUpdateETag();
+            if (!force && !string.IsNullOrWhiteSpace(savedEtag) && string.Equals(savedAppVer, currentVer, StringComparison.OrdinalIgnoreCase))
+                req.Headers.TryAddWithoutValidation("If-None-Match", savedEtag);
+
+            using var resp = await CheckHttp.SendAsync(req);
+            var nowUtc = DateTime.UtcNow;
+
+            if (resp.StatusCode == System.Net.HttpStatusCode.NotModified)
+            {
+                _settingsStore.SaveUpdateLastCheckUtc(nowUtc);
+                RaiseStateChanged();
+                return AvailableUpdate != null
+                    ? new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, AvailableUpdate, $"Update available: v{AvailableUpdate.LatestVersion}.")
+                    : new UpdateCheckResult(UpdateCheckStatus.UpToDate, null, $"You're on the latest version (v{currentVer}).");
+            }
+
             if (!resp.IsSuccessStatusCode)
             {
                 var reason = (int)resp.StatusCode == 403
@@ -135,8 +156,10 @@ public sealed class AppUpdateCoordinator
             }
 
             var json = await resp.Content.ReadAsStringAsync();
-            var nowUtc = DateTime.UtcNow;
             var latest = AppUpdateChecker.FindLatestUpdateFromReleasesJson(json, currentVer, nowUtc);
+            var etag = resp.Headers.ETag?.Tag ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(etag))
+                _settingsStore.SaveUpdateETag(etag, currentVer);
             _settingsStore.SaveUpdateLastCheckUtc(nowUtc);
 
             if (latest != null)
@@ -171,21 +194,24 @@ public sealed class AppUpdateCoordinator
         }
     }
 
-    public async Task MaybeShowPopupAsync(Page hostPage)
+    public async Task MaybeShowPopupAsync(Page hostPage, bool force = false)
     {
-        if (_popupHandledThisSession || App.IsLocked) return;
+        if (App.IsLocked) return;
 
-        var update = await CheckHourlyAsync();
-        if (_popupHandledThisSession || App.IsLocked) return;
+        var update = await CheckHourlyAsync(force);
+        if (App.IsLocked) return;
 
         var currentVer = AppInfo.Current.VersionString;
         if (!AppUpdateChecker.ShouldShowPopup(update, _settingsStore.LoadUpdatePopupPostponed(), currentVer))
             return;
 
-        _popupHandledThisSession = true;
+        if (string.Equals(_lastPromptedVersion, update!.LatestVersion, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _lastPromptedVersion = update.LatestVersion;
         var doUpdate = await hostPage.DisplayAlertAsync(
             "Update Available",
-            $"An update is available.\n\nCurrent version: v{currentVer}\nNew version: v{update!.LatestVersion}",
+            $"An update is available.\n\nCurrent version: v{currentVer}\nNew version: v{update.LatestVersion}",
             "Update",
             "Postpone");
 

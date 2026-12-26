@@ -5,16 +5,18 @@ namespace CarPulse.App;
 public partial class App : Application
 {
     private readonly AppStateService _state;
+    private readonly AppUpdateCoordinator _updater;
     private static Window? _mainWindow;
     private static AppShell? _shell;
     private static bool _isPrompting;
 
     public static bool IsLocked => _mainWindow?.Page is LockPage;
 
-    public App(AppStateService state)
+    public App(AppStateService state, AppUpdateCoordinator updater)
     {
         InitializeComponent();
         _state = state;
+        _updater = updater;
         AppStateService.ApplyTheme(_state.Settings.ThemeMode);
     }
 
@@ -30,8 +32,31 @@ public partial class App : Application
             _shell = new AppShell(_state);
             _mainWindow = new Window(_shell);
             _ = _state.SyncWidgetAndRemindersAsync();
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            await Task.Delay(120);
+            var page = Shell.Current?.CurrentPage;
+            if (page != null && !IsLocked)
+                try { await _updater.MaybeShowPopupAsync(page); } catch { }
+        });
         }
+        _mainWindow.Resumed += OnWindowResumed;
         return _mainWindow;
+    }
+
+    private void OnWindowResumed(object? sender, EventArgs e)
+    {
+        if (IsLocked) return;
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            try
+            {
+                var page = Shell.Current?.CurrentPage;
+                if (page != null)
+                    await _updater.MaybeShowPopupAsync(page);
+            }
+            catch { }
+        });
     }
 
     private void OnUnlocked()
@@ -42,6 +67,13 @@ public partial class App : Application
             _mainWindow.Page = _shell;
 
         _ = _state.SyncWidgetAndRemindersAsync();
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            await Task.Delay(120);
+            var page = Shell.Current?.CurrentPage;
+            if (page != null && !IsLocked)
+                try { await _updater.MaybeShowPopupAsync(page); } catch { }
+        });
 
         var route = MainActivity.ConsumePendingDeepLink();
         if (route != null)

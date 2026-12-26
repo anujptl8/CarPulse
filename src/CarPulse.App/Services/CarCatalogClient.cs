@@ -8,7 +8,8 @@ public sealed class CarCatalogClient
     private readonly SemaphoreSlim _lock = new(1, 1);
     private CatalogDataset? _memoryCache;
 
-    private string CachePath => Path.Combine(FileSystem.AppDataDirectory, "indian_cars_catalogue.json");
+    private string CurrentCachePath => Path.Combine(FileSystem.AppDataDirectory, "indian_cars_catalogue.json");
+    private string HistoricalCachePath => Path.Combine(FileSystem.AppDataDirectory, "indian_cars_historical.csv");
 
     static CarCatalogClient()
     {
@@ -21,48 +22,78 @@ public sealed class CarCatalogClient
         try
         {
             if (!forceRefresh && _memoryCache != null && _memoryCache.Models.Count > 0)
-                return (_memoryCache, $"Loaded {_memoryCache.Models.Count} models · {_memoryCache.Attribution}", true);
+                return (_memoryCache, $"Loaded {_memoryCache.Models.Count} models (incl. older) · {_memoryCache.Attribution}", true);
 
-            if (!forceRefresh && File.Exists(CachePath))
+            CatalogDataset? current = null;
+            List<CatalogModel>? historical = null;
+
+            if (!forceRefresh)
             {
-                try
+                current = await TryLoadCachedCurrentAsync();
+                historical = await TryLoadCachedHistoricalAsync();
+                if (current != null && historical is { Count: > 0 })
                 {
-                    var cachedJson = await File.ReadAllTextAsync(CachePath);
-                    var cached = IndianCarCatalogService.ParseCatalogueJson(cachedJson);
-                    if (cached.Models.Count > 0)
-                    {
-                        _memoryCache = cached;
-                        return (cached, $"Cached ({cached.DataAsOf}) · {cached.Attribution}", true);
-                    }
+                    _memoryCache = IndianCarCatalogService.MergeCatalogs(current, historical);
+                    return (_memoryCache, $"Cached ({_memoryCache.DataAsOf}) · {_memoryCache.Attribution}", true);
                 }
-                catch { }
             }
 
             if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
             {
-                return (_memoryCache, "Offline — showing built-in India brand & model list.", _memoryCache != null);
+                if (current != null || historical is { Count: > 0 })
+                {
+                    _memoryCache = IndianCarCatalogService.MergeCatalogs(current, historical);
+                    return (_memoryCache, "Offline — using cached India car catalog.", true);
+                }
+                return (_memoryCache, "Offline — showing built-in India brand & model list.", false);
             }
 
-            if (!IndianCarCatalogService.IsTrustedCatalogUrl(IndianCarCatalogService.CatalogueUrl))
-                return (_memoryCache, "Catalog URL is not trusted.", false);
+            // Fetch both current VariantWise catalog and historical India CSV (covering discontinued diesels/models)
+            var currentTask = FetchTextTrustedAsync(IndianCarCatalogService.CatalogueUrl);
+            var historicalTask = FetchTextTrustedAsync(IndianCarCatalogService.HistoricalCsvUrl);
+            await Task.WhenAll(currentTask, historicalTask);
 
-            using var resp = await Http.GetAsync(IndianCarCatalogService.CatalogueUrl);
-            if (!resp.IsSuccessStatusCode)
-                return (_memoryCache, $"Could not fetch catalog (HTTP {(int)resp.StatusCode}). Using built-in list.", _memoryCache != null);
+            var currentJson = await currentTask;
+            if (!string.IsNullOrWhiteSpace(currentJson))
+            {
+                try
+                {
+                    var parsedCurrent = IndianCarCatalogService.ParseCatalogueJson(currentJson);
+                    if (parsedCurrent.Models.Count > 0)
+                    {
+                        Directory.CreateDirectory(FileSystem.AppDataDirectory);
+                        await File.WriteAllTextAsync(CurrentCachePath, currentJson);
+                        current = parsedCurrent;
+                    }
+                }
+                catch { }
+            }
+            current ??= await TryLoadCachedCurrentAsync();
 
-            if (resp.RequestMessage?.RequestUri != null &&
-                !IndianCarCatalogService.IsTrustedCatalogUrl(resp.RequestMessage.RequestUri.ToString()))
-                return (_memoryCache, "Catalog redirected to an untrusted host.", _memoryCache != null);
+            var histCsv = await historicalTask;
+            if (!string.IsNullOrWhiteSpace(histCsv))
+            {
+                try
+                {
+                    var parsedHist = IndianCarCatalogService.ParseHistoricalCsv(histCsv);
+                    if (parsedHist.Count > 0)
+                    {
+                        Directory.CreateDirectory(FileSystem.AppDataDirectory);
+                        await File.WriteAllTextAsync(HistoricalCachePath, histCsv);
+                        historical = parsedHist;
+                    }
+                }
+                catch { }
+            }
+            historical ??= await TryLoadCachedHistoricalAsync();
 
-            var json = await resp.Content.ReadAsStringAsync();
-            var parsed = IndianCarCatalogService.ParseCatalogueJson(json);
-            if (parsed.Models.Count == 0)
-                return (_memoryCache, "Downloaded catalog was empty. Using built-in list.", _memoryCache != null);
+            if (current == null && (historical == null || historical.Count == 0))
+                return (_memoryCache, "Could not download car catalogs. Using built-in list.", _memoryCache != null);
 
-            Directory.CreateDirectory(FileSystem.AppDataDirectory);
-            await File.WriteAllTextAsync(CachePath, json);
-            _memoryCache = parsed;
-            return (parsed, $"Updated ({parsed.DataAsOf}) · {parsed.Attribution}", false);
+            _memoryCache = IndianCarCatalogService.MergeCatalogs(current, historical);
+            var countLabel = $"{_memoryCache.Models.Count} models";
+            var srcNote = historical is { Count: > 0 } ? "incl. older & diesel" : "current";
+            return (_memoryCache, $"Updated ({countLabel}, {srcNote}) · {_memoryCache.Attribution}", false);
         }
         catch (Exception ex)
         {
@@ -71,6 +102,48 @@ public sealed class CarCatalogClient
         finally
         {
             _lock.Release();
+        }
+    }
+
+    private async Task<CatalogDataset?> TryLoadCachedCurrentAsync()
+    {
+        if (!File.Exists(CurrentCachePath)) return null;
+        try
+        {
+            var json = await File.ReadAllTextAsync(CurrentCachePath);
+            var parsed = IndianCarCatalogService.ParseCatalogueJson(json);
+            return parsed.Models.Count > 0 ? parsed : null;
+        }
+        catch { return null; }
+    }
+
+    private async Task<List<CatalogModel>?> TryLoadCachedHistoricalAsync()
+    {
+        if (!File.Exists(HistoricalCachePath)) return null;
+        try
+        {
+            var csv = await File.ReadAllTextAsync(HistoricalCachePath);
+            var parsed = IndianCarCatalogService.ParseHistoricalCsv(csv);
+            return parsed.Count > 0 ? parsed : null;
+        }
+        catch { return null; }
+    }
+
+    private static async Task<string?> FetchTextTrustedAsync(string url)
+    {
+        if (!IndianCarCatalogService.IsTrustedCatalogUrl(url)) return null;
+        try
+        {
+            using var resp = await Http.GetAsync(url);
+            if (!resp.IsSuccessStatusCode) return null;
+            if (resp.RequestMessage?.RequestUri != null &&
+                !IndianCarCatalogService.IsTrustedCatalogUrl(resp.RequestMessage.RequestUri.ToString()))
+                return null;
+            return await resp.Content.ReadAsStringAsync();
+        }
+        catch
+        {
+            return null;
         }
     }
 }

@@ -9,6 +9,7 @@ namespace CarPulse.App.Views;
 public partial class VehicleEditorPage : ContentPage
 {
     private const string CustomOption = "Other / Custom";
+    private const string AllFuelsOption = "All Fuels";
 
     private readonly AppStateService _state;
     private readonly CarCatalogClient _catalogClient;
@@ -130,6 +131,8 @@ public partial class VehicleEditorPage : ContentPage
         ModelPicker.ItemsSource = models;
         ModelPicker.SelectedIndex = -1;
         _currentVariants = [];
+        FuelFilterPicker.ItemsSource = new List<string> { AllFuelsOption };
+        FuelFilterPicker.SelectedIndex = 0;
         VariantPicker.ItemsSource = null;
         _selectedCatalogModel = null;
         VariantPreviewCard.IsVisible = false;
@@ -267,24 +270,77 @@ public partial class VehicleEditorPage : ContentPage
             if (_selectedCatalogModel == null || _selectedCatalogModel.Variants.Count == 0)
             {
                 _currentVariants = [];
+                _suppressPickers = true;
+                FuelFilterPicker.ItemsSource = new List<string> { AllFuelsOption };
+                FuelFilterPicker.SelectedIndex = 0;
                 VariantPicker.ItemsSource = null;
+                _suppressPickers = false;
                 VariantPreviewCard.IsVisible = false;
                 CatalogStatusLabel.Text = $"No variants listed for {brand} {model}. You can type Variant & Transmission below.";
                 return;
             }
 
-            _currentVariants = _selectedCatalogModel.Variants;
+            var availableFuels = IndianCarCatalogService.GetAvailableFuels(_selectedCatalogModel);
+            var fuelOptions = new List<string> { AllFuelsOption };
+            fuelOptions.AddRange(availableFuels);
+
+            string preferredFuel = AllFuelsOption;
+            if (_editing != null)
+            {
+                var editFuelName = _editing.PrimaryFuelType.ToString();
+                var match = availableFuels.FirstOrDefault(f => string.Equals(f, editFuelName, StringComparison.OrdinalIgnoreCase));
+                if (match != null) preferredFuel = match;
+            }
+            else if (FuelFilterPicker.SelectedItem is string existingPick &&
+                     availableFuels.Any(f => string.Equals(f, existingPick, StringComparison.OrdinalIgnoreCase)))
+            {
+                preferredFuel = existingPick;
+            }
+
             _suppressPickers = true;
-            VariantPicker.ItemsSource = _currentVariants.Select(v => v.DisplayLabel).ToList();
-            VariantPicker.SelectedIndex = -1;
+            FuelFilterPicker.ItemsSource = fuelOptions;
+            FuelFilterPicker.SelectedItem = preferredFuel;
             _suppressPickers = false;
-            CatalogStatusLabel.Text = $"Loaded {_currentVariants.Count} variants · {_catalog.Attribution}";
+
+            ApplyFuelFilterAndPopulateVariants(preferredFuel);
         }
         finally
         {
             FetchSpecsBtn.Text = "Fetch Specs";
             FetchSpecsBtn.IsEnabled = true;
         }
+    }
+
+    private void OnFuelFilterSelected(object? sender, EventArgs e)
+    {
+        if (_suppressPickers) return;
+        var fuel = FuelFilterPicker.SelectedItem?.ToString() ?? AllFuelsOption;
+        ApplyFuelFilterAndPopulateVariants(fuel);
+    }
+
+    private void ApplyFuelFilterAndPopulateVariants(string fuelFilter)
+    {
+        if (_selectedCatalogModel == null)
+        {
+            _currentVariants = [];
+            VariantPicker.ItemsSource = null;
+            return;
+        }
+
+        _currentVariants = IndianCarCatalogService.FilterVariantsByFuel(_selectedCatalogModel, fuelFilter);
+        _suppressPickers = true;
+        VariantPicker.ItemsSource = _currentVariants.Select(v => v.DisplayLabel).ToList();
+        VariantPicker.SelectedIndex = -1;
+        _suppressPickers = false;
+        VariantPreviewCard.IsVisible = false;
+
+        var fuelText = string.Equals(fuelFilter, AllFuelsOption, StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : $" {fuelFilter}";
+        var credit = _catalog?.Attribution ?? IndianCarCatalogService.AttributionCredit;
+        CatalogStatusLabel.Text = _currentVariants.Count > 0
+            ? $"Showing {_currentVariants.Count}{fuelText} variants · {credit}"
+            : $"No{fuelText} variants found for {_selectedCatalogModel.Name}. Try All Fuels or type manually.";
     }
 
     private void OnVariantSelected(object? sender, EventArgs e)
@@ -319,9 +375,10 @@ public partial class VehicleEditorPage : ContentPage
             SecondaryTankGrid.IsVisible = false;
         }
 
-        if (model.FuelTankL is > 0 && !string.Equals(variant.Fuel, "electric", StringComparison.OrdinalIgnoreCase))
+        var tankL = variant.TankCapacityOverrideL ?? model.FuelTankL;
+        if (tankL is > 0 && !string.Equals(variant.NormalizedFuelLabel, "Electric", StringComparison.OrdinalIgnoreCase))
         {
-            CapacityEntry.Text = UnitConverter.FromLiters(model.FuelTankL.Value, settings.VolumeUnit)
+            CapacityEntry.Text = UnitConverter.FromLiters(tankL.Value, settings.VolumeUnit)
                 .ToString("0.#", CultureInfo.InvariantCulture);
         }
 

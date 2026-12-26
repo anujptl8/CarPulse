@@ -52,7 +52,6 @@ public partial class DashboardPage : ContentPage
     {
         try
         {
-            await Task.Delay(600);
             await _updater.MaybeShowPopupAsync(this);
         }
         catch { }

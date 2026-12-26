@@ -20,7 +20,9 @@ public sealed class AvailableUpdate
 public static class AppUpdateChecker
 {
     public const string ReleasesApiUrl = "https://api.github.com/repos/anujptl8/CarPulse/releases?per_page=20";
+    public const string LatestReleaseApiUrl = "https://api.github.com/repos/anujptl8/CarPulse/releases/latest";
     public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(1);
+    public static readonly TimeSpan InstantCheckCooldown = TimeSpan.FromSeconds(15);
 
     public static Version? ParseVersion(string? raw)
     {
@@ -108,6 +110,8 @@ public static class AppUpdateChecker
         if (currentParsed == null) return null;
 
         using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind == JsonValueKind.Object)
+            return ParseReleaseElement(doc.RootElement, currentVersion, currentParsed, nowUtc);
         if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
 
         Version? bestVer = null;
@@ -115,62 +119,70 @@ public static class AppUpdateChecker
 
         foreach (var rel in doc.RootElement.EnumerateArray())
         {
-            if (rel.ValueKind != JsonValueKind.Object) continue;
-            if (GetBool(rel, "draft") || GetBool(rel, "prerelease")) continue;
-
-            var tagName = GetString(rel, "tag_name");
-            var ver = ParseVersion(tagName);
-            if (ver == null || ver <= currentParsed) continue;
-            if (bestVer != null && ver <= bestVer) continue;
-
-            if (!rel.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
-                continue;
-
-            JsonElement? chosenApk = null;
-            var shaMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var asset in assets.EnumerateArray())
-            {
-                if (asset.ValueKind != JsonValueKind.Object) continue;
-                var name = GetString(asset, "name");
-                var url = GetString(asset, "browser_download_url");
-                if (!IsTrustedDownloadUrl(url)) continue;
-
-                if (name.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase))
-                {
-                    shaMap[name] = url;
-                }
-                else if (name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (!chosenApk.HasValue || name.Contains("arm64", StringComparison.OrdinalIgnoreCase))
-                        chosenApk = asset;
-                }
-            }
-
-            if (!chosenApk.HasValue) continue;
-
-            var apkName = GetString(chosenApk.Value, "name");
-            var apkUrl = GetString(chosenApk.Value, "browser_download_url");
-            var apkSize = chosenApk.Value.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var s) ? s : 0L;
-            shaMap.TryGetValue($"{apkName}.sha256", out var shaUrl);
-
+            var candidate = ParseReleaseElement(rel, currentVersion, currentParsed, nowUtc);
+            if (candidate == null) continue;
+            var ver = ParseVersion(candidate.LatestVersion);
+            if (ver == null || (bestVer != null && ver <= bestVer)) continue;
             bestVer = ver;
-            bestUpdate = new AvailableUpdate
-            {
-                CurrentVersion = currentVersion,
-                LatestVersion = tagName.TrimStart('v', 'V'),
-                TagName = tagName,
-                DownloadUrl = apkUrl,
-                AssetName = SanitizeAssetFileName(apkName),
-                AssetSizeBytes = apkSize,
-                Sha256Url = shaUrl,
-                ReleaseNotes = GetString(rel, "body"),
-                ReleasePageUrl = GetString(rel, "html_url"),
-                CheckedAtUtc = nowUtc
-            };
+            bestUpdate = candidate;
         }
 
         return bestUpdate;
+    }
+
+    private static AvailableUpdate? ParseReleaseElement(JsonElement rel, string currentVersion, Version currentParsed, DateTime nowUtc)
+    {
+        if (rel.ValueKind != JsonValueKind.Object) return null;
+        if (GetBool(rel, "draft") || GetBool(rel, "prerelease")) return null;
+
+        var tagName = GetString(rel, "tag_name");
+        var ver = ParseVersion(tagName);
+        if (ver == null || ver <= currentParsed) return null;
+
+        if (!rel.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
+            return null;
+
+        JsonElement? chosenApk = null;
+        var shaMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var asset in assets.EnumerateArray())
+        {
+            if (asset.ValueKind != JsonValueKind.Object) continue;
+            var name = GetString(asset, "name");
+            var url = GetString(asset, "browser_download_url");
+            if (!IsTrustedDownloadUrl(url)) continue;
+
+            if (name.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase))
+            {
+                shaMap[name] = url;
+            }
+            else if (name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!chosenApk.HasValue || name.Contains("arm64", StringComparison.OrdinalIgnoreCase))
+                    chosenApk = asset;
+            }
+        }
+
+        if (!chosenApk.HasValue) return null;
+
+        var apkName = GetString(chosenApk.Value, "name");
+        var apkUrl = GetString(chosenApk.Value, "browser_download_url");
+        var apkSize = chosenApk.Value.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var s) ? s : 0L;
+        shaMap.TryGetValue($"{apkName}.sha256", out var shaUrl);
+
+        return new AvailableUpdate
+        {
+            CurrentVersion = currentVersion,
+            LatestVersion = tagName.TrimStart('v', 'V'),
+            TagName = tagName,
+            DownloadUrl = apkUrl,
+            AssetName = SanitizeAssetFileName(apkName),
+            AssetSizeBytes = apkSize,
+            Sha256Url = shaUrl,
+            ReleaseNotes = GetString(rel, "body"),
+            ReleasePageUrl = GetString(rel, "html_url"),
+            CheckedAtUtc = nowUtc
+        };
     }
 
     public static string SerializeUpdate(AvailableUpdate update) =>

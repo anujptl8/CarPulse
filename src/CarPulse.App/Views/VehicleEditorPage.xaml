@@ -67,16 +67,23 @@
                         </Border>
                     </Grid>
 
-                    <!-- Variant & Transmission Dropdown (fetched from online Indian car catalog) -->
+                    <!-- Fuel Type Filter (before Variant) + Variant & Transmission Dropdown -->
                     <VerticalStackLayout Spacing="4">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <Label Text="Variant &amp; Transmission" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
+                            <Label Text="Fuel Type (filters variants)" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
                             <Button x:Name="FetchSpecsBtn" Grid.Column="1" Text="Fetch Specs" FontSize="11" Padding="10,4" MinimumHeightRequest="30" Style="{StaticResource SecondaryButton}" Clicked="OnFetchSpecsClicked" />
                         </Grid>
                         <Border Style="{StaticResource InputBox}">
+                            <Picker x:Name="FuelFilterPicker" Title="All Fuels" SelectedIndexChanged="OnFuelFilterSelected" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Variant &amp; Transmission" Style="{StaticResource MutedLabel}" />
+                        <Border Style="{StaticResource InputBox}">
                             <Picker x:Name="VariantPicker" Title="Select model to load variants" SelectedIndexChanged="OnVariantSelected" />
                         </Border>
-                        <Label x:Name="CatalogStatusLabel" Text="Built-in India brands &amp; models ready · Tap Fetch Specs for variants" FontSize="11" Style="{StaticResource MutedLabel}" />
+                        <Label x:Name="CatalogStatusLabel" Text="Includes current &amp; older road-legal variants · Tap Fetch Specs" FontSize="11" Style="{StaticResource MutedLabel}" />
                     </VerticalStackLayout>
 
                     <Border x:Name="VariantPreviewCard" Style="{StaticResource InputBox}" IsVisible="False" Padding="10,8"

@@ -9,6 +9,23 @@
 
             <Label x:Name="VehicleTitleLabel" Text="Glovebox Cheat Sheet" FontFamily="OpenSansSemibold" FontSize="19" />
 
+            <!-- Online Specs Lookup -->
+            <Border Style="{StaticResource Card}" Stroke="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}">
+                <VerticalStackLayout Spacing="8">
+                    <Button x:Name="FetchSpecsOnlineBtn" Text="Fetch Specs Online" Style="{StaticResource SecondaryButton}" Clicked="OnFetchSpecsOnlineClicked" />
+                    <Border BackgroundColor="{AppThemeBinding Light=#FEF3C7, Dark=#33260B}"
+                            Stroke="{AppThemeBinding Light=#D97706, Dark=#B45309}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 10"
+                            Padding="10,7">
+                        <Label Text="⚠ Note: Automatically fetched specs can be inaccurate or vary by model year and variant. Always verify with your official owner's or service manual."
+                               FontSize="11.5"
+                               TextColor="{AppThemeBinding Light=#78350F, Dark=#FDE68A}" />
+                    </Border>
+                    <Label x:Name="FetchStatusLabel" Text="" FontSize="11.5" Style="{StaticResource MutedLabel}" IsVisible="False" />
+                </VerticalStackLayout>
+            </Border>
+
             <!-- Fluids -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
@@ -67,6 +84,22 @@
             </Border>
 
             <Button Text="Save Cheat Sheet" Clicked="OnSaveClicked" />
+
+            <!-- Online Vehicle Manuals Section -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Vehicle Manuals (Online)" Style="{StaticResource SectionTitle}" />
+                    <Label x:Name="ManualsSubtitleLabel" Text="Find official owner's and service manuals for your vehicle." Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                    <Button x:Name="OfficialPortalBtn" Text="Open Official Brand Portal" Style="{StaticResource SecondaryButton}" IsVisible="False" Clicked="OnOpenOfficialPortalClicked" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button x:Name="SearchManualsBtn" Text="Find Online Manuals" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnSearchArchiveManualsClicked" />
+                        <Button Grid.Column="1" Text="Search Manual PDF" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnSearchWebManualClicked" />
+                    </Grid>
+                    <Label x:Name="ManualsStatusLabel" Text="" FontSize="11.5" Style="{StaticResource MutedLabel}" IsVisible="False" />
+                    <VerticalStackLayout x:Name="ManualsResultsStack" Spacing="6" />
+                </VerticalStackLayout>
+            </Border>
+
         </VerticalStackLayout>
     </ScrollView>
 

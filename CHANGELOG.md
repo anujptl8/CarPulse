@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.7.3
+
+- **Fuel filter & older car variants:** Added a Fuel Type dropdown before Variant selection when adding or editing a vehicle, and added older road-legal models and diesel variants (including Brezza Diesel, Ford, Chevrolet, Fiat, and Datsun).
+- **Online specs & manuals:** Vehicle Specs now has a "Fetch Specs Online" button (with a reminder to verify with your official manual) plus a Vehicle Manuals section with official brand portals, archive search, and PDF search.
+- **Faster update alerts:** The app now checks for a newer version immediately when opened, unlocked, or brought back to the screen instead of waiting for the next hour.
+- **Updated README:** Refreshed the GitHub page to match current features and added a direct latest download link.
+
 ## v3.7
 
 - **Switch cars from Home:** Tap the car name (or small down arrow) at the top of Home to switch between your vehicles right away or jump to Manage Vehicles.

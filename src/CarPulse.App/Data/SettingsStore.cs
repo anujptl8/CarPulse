@@ -27,6 +27,8 @@ public sealed class SettingsStore
     internal const string KeyUpdateCachedJson = "cp_update_cached_json";
     internal const string KeyUpdateDownloadedPath = "cp_update_downloaded_path";
     internal const string KeyUpdateDownloadedVersion = "cp_update_downloaded_version";
+    internal const string KeyUpdateETag = "cp_update_etag";
+    internal const string KeyUpdateETagAppVersion = "cp_update_etag_app_ver";
 
     public AppSettings Load() => new()
     {
@@ -104,5 +106,15 @@ public sealed class SettingsStore
     {
         Preferences.Default.Set(KeyUpdateDownloadedPath, path ?? string.Empty);
         Preferences.Default.Set(KeyUpdateDownloadedVersion, version ?? string.Empty);
+    }
+
+    public (string ETag, string AppVersion) LoadUpdateETag() => (
+        Preferences.Default.Get(KeyUpdateETag, string.Empty),
+        Preferences.Default.Get(KeyUpdateETagAppVersion, string.Empty));
+
+    public void SaveUpdateETag(string etag, string appVersion)
+    {
+        Preferences.Default.Set(KeyUpdateETag, etag ?? string.Empty);
+        Preferences.Default.Set(KeyUpdateETagAppVersion, appVersion ?? string.Empty);
     }
 }
