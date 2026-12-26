@@ -264,7 +264,7 @@ public partial class DashboardPage : ContentPage
     {
         var vehicles = await _state.Database.GetVehiclesAsync();
         var active = _state.ActiveVehicle ?? await _state.EnsureActiveVehicleAsync();
-        const string manageOption = "+ Add / Manage Vehicles";
+        const string manageOption = "+ Open My Garage";
 
         var labels = vehicles.Select(v =>
         {

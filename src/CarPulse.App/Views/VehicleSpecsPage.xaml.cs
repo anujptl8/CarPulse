@@ -77,7 +77,7 @@ public partial class VehicleSpecsPage : ContentPage
         {
             await DisplayAlertAsync(
                 "Make & Model Missing",
-                "Set your vehicle's Make and Model in Vehicles → Edit first so Car Pulse knows which specs to fetch.",
+                "Set your vehicle's Make and Model in My Garage → Edit first so Car Pulse knows which specs to fetch.",
                 "OK");
             return;
         }
@@ -96,9 +96,7 @@ public partial class VehicleSpecsPage : ContentPage
                 return;
             }
 
-            var model = dataset.Models.FirstOrDefault(m =>
-                string.Equals(m.Brand, _vehicle.Make, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(m.Name, _vehicle.Model, StringComparison.OrdinalIgnoreCase));
+            var (model, inferredTrim) = IndianCarCatalogService.ResolveCatalogModel(dataset, _vehicle.Make, _vehicle.Model);
 
             if (model == null || model.Variants.Count == 0)
             {
@@ -110,13 +108,8 @@ public partial class VehicleSpecsPage : ContentPage
             var candidates = IndianCarCatalogService.FilterVariantsByFuel(model, fuelName);
             if (candidates.Count == 0) candidates = model.Variants;
 
-            CatalogVariant? picked = null;
-            if (!string.IsNullOrWhiteSpace(_vehicle.Variant))
-            {
-                picked = candidates.FirstOrDefault(v =>
-                    string.Equals(v.TrimName, _vehicle.Variant, StringComparison.OrdinalIgnoreCase) &&
-                    (string.IsNullOrWhiteSpace(_vehicle.Transmission) || string.Equals(v.Transmission, _vehicle.Transmission, StringComparison.OrdinalIgnoreCase)));
-            }
+            var variantHint = !string.IsNullOrWhiteSpace(_vehicle.Variant) ? _vehicle.Variant : inferredTrim;
+            var picked = IndianCarCatalogService.FindBestVariantMatch(candidates, variantHint, _vehicle.Transmission);
 
             if (picked == null && candidates.Count == 1)
             {
@@ -124,7 +117,7 @@ public partial class VehicleSpecsPage : ContentPage
             }
             else if (picked == null)
             {
-                var labels = candidates.Take(20).Select(v => v.DisplayLabel).ToArray();
+                var labels = candidates.Take(25).Select(v => v.DisplayLabel).ToArray();
                 var choice = await DisplayActionSheetAsync($"Choose {model.Name} Variant", "Cancel", null, labels);
                 if (string.IsNullOrWhiteSpace(choice) || choice == "Cancel")
                 {
@@ -137,6 +130,32 @@ public partial class VehicleSpecsPage : ContentPage
 
             if (picked == null) return;
 
+            var filledFields = new List<string>();
+            if (!string.IsNullOrWhiteSpace(picked.TyreSize))
+            {
+                var curTyre = TyreSizeEntry.Text?.Trim() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(curTyre))
+                {
+                    TyreSizeEntry.Text = picked.TyreSize;
+                    filledFields.Add($"Tyre size ({picked.TyreSize})");
+                }
+                else if (!string.Equals(curTyre, picked.TyreSize, StringComparison.OrdinalIgnoreCase))
+                {
+                    var replace = await DisplayAlertAsync("Replace Tyre Size?", $"Current: {curTyre}\nFetched: {picked.TyreSize}", "Replace", "Keep Current");
+                    if (replace)
+                    {
+                        TyreSizeEntry.Text = picked.TyreSize;
+                        filledFields.Add($"Tyre size ({picked.TyreSize})");
+                    }
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(picked.BatterySpec) && string.IsNullOrWhiteSpace(BatteryEntry.Text))
+            {
+                BatteryEntry.Text = picked.BatterySpec;
+                filledFields.Add($"Battery ({picked.BatterySpec})");
+            }
+
             var summary = IndianCarCatalogService.BuildSpecsSummary(model, picked);
             var existingNotes = NotesEntry.Text?.Trim() ?? string.Empty;
             var block = $"[Fetched — verify with manual] {model.Brand} {model.Name} {picked.TrimName}: {summary}";
@@ -144,19 +163,24 @@ public partial class VehicleSpecsPage : ContentPage
             if (string.IsNullOrWhiteSpace(existingNotes))
             {
                 NotesEntry.Text = block;
+                filledFields.Add("Notes summary");
             }
             else if (!existingNotes.Contains(summary, StringComparison.OrdinalIgnoreCase))
             {
                 var append = await DisplayAlertAsync(
                     "Add Fetched Specs to Notes?",
-                    $"{summary}\n\nNote: Public catalogs don't include exact oil grade, wiper sizes, bulb types, or tyre PSI—please confirm those from your manual.",
+                    $"{summary}\n\nNote: Public catalogs don't include oil grade, oil capacity, coolant, brake fluid, gearbox oil, wiper sizes, bulb types, or tyre PSI—verify those from your manual.",
                     "Append to Notes",
                     "Cancel");
                 if (append)
+                {
                     NotesEntry.Text = $"{existingNotes}\n\n{block}";
+                    filledFields.Add("Notes summary");
+                }
             }
 
-            FetchStatusLabel.Text = $"Loaded {model.Name} {picked.TrimName} ({dataset.Attribution}). Exact oil grade, fluids, wipers, bulbs & PSI aren't in public catalogs—verify from the manual below, then tap Save Cheat Sheet.";
+            var filledText = filledFields.Count > 0 ? $"Filled: {string.Join(", ", filledFields)}. " : string.Empty;
+            FetchStatusLabel.Text = $"{filledText}Loaded {model.Name} {picked.TrimName} ({dataset.Attribution}). Oil grade/capacity, coolant, brake fluid, gearbox oil, cold PSI, wipers & bulbs aren't in public datasets—verify from the manual below, then tap Save Cheat Sheet.";
         }
         catch (Exception ex)
         {

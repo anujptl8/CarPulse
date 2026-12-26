@@ -28,7 +28,9 @@ public sealed record CatalogVariant(
     CatalogEngine? Engine,
     bool IsHistorical = false,
     double? TankCapacityOverrideL = null,
-    int? SeatsOverride = null)
+    int? SeatsOverride = null,
+    string TyreSize = "",
+    string BatterySpec = "")
 {
     public string NormalizedFuelLabel => IndianCarCatalogService.NormalizeFuelDisplay(Fuel);
 
@@ -70,12 +72,15 @@ public sealed record CatalogDataset(
 public static class IndianCarCatalogService
 {
     public const string CatalogueUrl = "https://huggingface.co/datasets/variantwise/indian-cars-variants/raw/main/data/catalogue.json";
+    public const string DetailedSpecsCsvUrl = "https://raw.githubusercontent.com/sjdatascientist/indian-cars/main/cars_ds_final.csv";
     public const string HistoricalCsvUrl = "https://raw.githubusercontent.com/chandanverma07/DataSets/master/car%20details%20v4.csv";
-    public const string AttributionCredit = "Data: VariantWise (CC BY 4.0) + Historical India Archive";
+    public const string AttributionCredit = "Data: VariantWise (CC BY 4.0) + India Specs Archives";
 
     private static readonly Regex CcRegex = new(@"(\d{3,4})\s*cc", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex PowerRegex = new(@"(\d+(?:\.\d+)?)\s*(?:bhp|ps)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex TorqueRegex = new(@"(\d+(?:\.\d+)?)\s*nm", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex FirstNumberRegex = new(@"(\d+(?:\.\d+)?)", RegexOptions.Compiled);
+    private static readonly Regex TyreCompactRegex = new(@"^(\d{3}/\d{2})\s*[rR]\s*(\d{2})", RegexOptions.Compiled);
     private static readonly Regex YearBracketRegex = new(@"\[\d{4}-\d{4}\]", RegexOptions.Compiled);
 
     // Aliases mapping older/historical model prefixes to their canonical family name.
@@ -104,6 +109,9 @@ public static class IndianCarCatalogService
         ("XUV700", "XUV700"),
         ("Wagon R", "Wagon R"),
         ("WagonR", "Wagon R"),
+        ("Wagon", "Wagon R"),
+        ("Xl6", "XL6"),
+        ("Baleno Rs", "Baleno RS"),
         ("Alto 800", "Alto 800"),
         ("Alto K10", "Alto K10"),
         ("Grand Vitara", "Grand Vitara"),
@@ -184,6 +192,12 @@ public static class IndianCarCatalogService
     {
         var b = (raw ?? string.Empty).Trim();
         if (string.Equals(b, "MINI", StringComparison.OrdinalIgnoreCase)) return "Mini";
+        if (string.Equals(b, "Maruti Suzuki R", StringComparison.OrdinalIgnoreCase)) return "Maruti Suzuki";
+        if (string.Equals(b, "Land Rover Rover", StringComparison.OrdinalIgnoreCase)) return "Land Rover";
+        if (string.Equals(b, "Bmw", StringComparison.OrdinalIgnoreCase)) return "BMW";
+        if (string.Equals(b, "Mg", StringComparison.OrdinalIgnoreCase)) return "MG";
+        if (string.Equals(b, "Dc", StringComparison.OrdinalIgnoreCase)) return "DC";
+        if (string.Equals(b, "Icml", StringComparison.OrdinalIgnoreCase)) return "ICML";
         return b;
     }
 
@@ -407,7 +421,160 @@ public static class IndianCarCatalogService
         return grouped.Values.ToList();
     }
 
-    public static CatalogDataset MergeCatalogs(CatalogDataset? current, List<CatalogModel>? historicalModels)
+    public static List<CatalogModel> ParseDetailedSpecsCsv(string csvText)
+    {
+        if (string.IsNullOrWhiteSpace(csvText)) return [];
+        if (csvText[0] == '\uFEFF') csvText = csvText[1..];
+
+        var lines = csvText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        if (lines.Length < 2) return [];
+
+        var headers = ParseCsvRow(lines[0]).Select(h => h.Trim().ToLowerInvariant()).ToList();
+        int Idx(string col) => headers.IndexOf(col.ToLowerInvariant());
+
+        var iMake = Idx("Make");
+        var iModel = Idx("Model");
+        var iVariant = Idx("Variant");
+        var iFuel = Idx("Fuel_Type");
+        var iType = Idx("Type");
+        var iGears = Idx("Gears");
+        var iDisp = Idx("Displacement");
+        var iPower = Idx("Power");
+        var iTorque = Idx("Torque");
+        var iDrive = Idx("Drivetrain");
+        var iSeats = Idx("Seating_Capacity");
+        var iTank = Idx("Fuel_Tank_Capacity");
+        var iArai = Idx("ARAI_Certified_Mileage");
+        var iBoot = Idx("Boot_Space");
+        var iGc = Idx("Ground_Clearance");
+        var iFrontTyre = Idx("Front_Tyre_&_Rim");
+        var iWheel = Idx("Wheels_Size");
+        var iBody = Idx("Body_Type");
+        var iBattery = Idx("Battery");
+        if (iMake < 0 || iModel < 0 || iFuel < 0) return [];
+
+        var knownModels = DefaultModelsByBrand
+            .SelectMany(kv => kv.Value.Select(m => (Brand: kv.Key, Name: m)))
+            .ToList();
+
+        var grouped = new Dictionary<string, CatalogModel>(StringComparer.OrdinalIgnoreCase);
+        var seenVariants = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        for (int r = 1; r < lines.Length; r++)
+        {
+            var cols = ParseCsvRow(lines[r]);
+            string Col(int idx) => idx >= 0 && idx < cols.Count ? cols[idx].Trim() : string.Empty;
+
+            var brand = NormalizeBrand(Col(iMake));
+            var rawModel = Col(iModel);
+            var rawVariant = Col(iVariant);
+            var rawFuel = Col(iFuel);
+            if (string.IsNullOrWhiteSpace(brand) || string.IsNullOrWhiteSpace(rawModel) || string.IsNullOrWhiteSpace(rawFuel))
+                continue;
+
+            var (baseModel, modelExtra) = SplitHistoricalModelAndTrim(brand, rawModel, knownModels);
+            if (string.IsNullOrWhiteSpace(baseModel)) continue;
+
+            var trimName = string.IsNullOrWhiteSpace(rawVariant) ? modelExtra : rawVariant;
+            if (string.IsNullOrWhiteSpace(trimName)) trimName = rawModel;
+
+            var rawTrans = Col(iType);
+            var gearsText = Col(iGears);
+            var gears = ParseFirstInt(FirstNumberRegex, gearsText);
+            var trans = FormatDetailedTransmission(trimName, rawTrans, gears);
+            var fuelDisplay = NormalizeFuelDisplay(rawFuel);
+
+            var dedupKey = $"{brand}|{baseModel}|{BuildVariantDedupKey(trimName, fuelDisplay, trans)}";
+            if (!seenVariants.Add(dedupKey)) continue;
+
+            int? cc = ParseFirstInt(CcRegex, Col(iDisp)) ?? ParseFirstInt(FirstNumberRegex, Col(iDisp));
+            double? ps = ParseFirstDouble(PowerRegex, Col(iPower)) ?? ParseFirstDouble(FirstNumberRegex, Col(iPower));
+            double? nm = ParseFirstDouble(TorqueRegex, Col(iTorque)) ?? ParseFirstDouble(FirstNumberRegex, Col(iTorque));
+            double? tankL = ParseFirstDouble(FirstNumberRegex, Col(iTank));
+            if (tankL is <= 0) tankL = null;
+            int? seats = ParseFirstInt(FirstNumberRegex, Col(iSeats));
+            if (seats is <= 0 or > 15) seats = null;
+            int? boot = ParseFirstInt(FirstNumberRegex, Col(iBoot));
+            if (boot is <= 0) boot = null;
+            int? gc = ParseFirstInt(FirstNumberRegex, Col(iGc));
+            if (gc is <= 0) gc = null;
+            double? arai = ParseFirstDouble(FirstNumberRegex, Col(iArai));
+            if (arai is <= 0 or > 100) arai = null;
+            var tyre = NormalizeTyreSize(Col(iFrontTyre));
+            if (string.IsNullOrWhiteSpace(tyre)) tyre = NormalizeTyreSize(Col(iWheel));
+            var battery = Col(iBattery);
+            var body = Col(iBody);
+
+            var modelKey = $"{brand}|{baseModel}";
+            if (!grouped.TryGetValue(modelKey, out var modelObj))
+            {
+                modelObj = new CatalogModel(
+                    $"spec-{brand.ToLowerInvariant().Replace(' ', '-')}-{baseModel.ToLowerInvariant().Replace(' ', '-')}",
+                    brand,
+                    baseModel,
+                    body,
+                    body,
+                    seats,
+                    tankL,
+                    boot,
+                    gc,
+                    null,
+                    null,
+                    null,
+                    []);
+                grouped[modelKey] = modelObj;
+            }
+            else
+            {
+                var updated = modelObj with
+                {
+                    BodyType = string.IsNullOrWhiteSpace(modelObj.BodyType) ? body : modelObj.BodyType,
+                    BodyStyle = string.IsNullOrWhiteSpace(modelObj.BodyStyle) ? body : modelObj.BodyStyle,
+                    Seats = modelObj.Seats ?? seats,
+                    FuelTankL = modelObj.FuelTankL ?? tankL,
+                    BootLitres = modelObj.BootLitres ?? boot,
+                    GroundClearanceMm = modelObj.GroundClearanceMm ?? gc
+                };
+                grouped[modelKey] = updated;
+                modelObj = updated;
+            }
+
+            var engLabel = cc.HasValue ? $"{cc.Value} cc {fuelDisplay}" : fuelDisplay;
+            var eng = new CatalogEngine(
+                $"spec-{cc ?? 0}-{fuelDisplay.ToLowerInvariant()}",
+                engLabel,
+                cc,
+                fuelDisplay.ToLowerInvariant(),
+                false,
+                false,
+                ps,
+                nm,
+                Col(iDrive),
+                arai);
+
+            modelObj.Variants.Add(new CatalogVariant(
+                $"spec-{modelObj.Variants.Count}",
+                trimName,
+                eng.Id,
+                engLabel,
+                rawFuel,
+                trans,
+                null,
+                eng,
+                IsHistorical: true,
+                TankCapacityOverrideL: tankL,
+                SeatsOverride: seats,
+                TyreSize: tyre,
+                BatterySpec: battery));
+        }
+
+        return grouped.Values.ToList();
+    }
+
+    public static CatalogDataset MergeCatalogs(
+        CatalogDataset? current,
+        List<CatalogModel>? historicalModels,
+        List<CatalogModel>? detailedModels = null)
     {
         var mergedMap = new Dictionary<string, CatalogModel>(StringComparer.OrdinalIgnoreCase);
 
@@ -424,40 +591,190 @@ public static class IndianCarCatalogService
             }
         }
 
-        if (historicalModels != null)
-        {
-            foreach (var h in historicalModels)
-            {
-                var key = $"{NormalizeBrand(h.Brand)}|{h.Name}";
-                if (mergedMap.TryGetValue(key, out var existing))
-                {
-                    var existingKeys = existing.Variants
-                        .Select(v => $"{YearBracketRegex.Replace(v.TrimName, "").Trim()}|{v.NormalizedFuelLabel}|{v.Transmission}")
-                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-                    foreach (var hv in h.Variants)
-                    {
-                        var vk = $"{YearBracketRegex.Replace(hv.TrimName, "").Trim()}|{hv.NormalizedFuelLabel}|{hv.Transmission}";
-                        if (existingKeys.Add(vk))
-                            existing.Variants.Add(hv);
-                    }
-                }
-                else
-                {
-                    mergedMap[key] = h;
-                }
-            }
-        }
+        // Merge detailed spec sheet before historical used-car listings so richer rows (tyre size, boot, GC, ARAI) win.
+        MergeModelList(mergedMap, detailedModels);
+        MergeModelList(mergedMap, historicalModels);
 
         var asOf = current?.DataAsOf ?? string.Empty;
-        var attribution = (current != null && historicalModels is { Count: > 0 })
+        var hasExtra = detailedModels is { Count: > 0 } || historicalModels is { Count: > 0 };
+        var attribution = (current != null && hasExtra)
             ? AttributionCredit
-            : current?.Attribution ?? (historicalModels is { Count: > 0 } ? "Data: Historical India Archive" : AttributionCredit);
+            : current?.Attribution ?? (hasExtra ? "Data: India Specs Archives" : AttributionCredit);
 
         return new CatalogDataset(
             asOf,
             attribution,
             mergedMap.Values.OrderBy(m => m.Brand).ThenBy(m => m.Name).ToList());
+    }
+
+    private static void MergeModelList(Dictionary<string, CatalogModel> mergedMap, List<CatalogModel>? sourceModels)
+    {
+        if (sourceModels == null) return;
+        foreach (var h in sourceModels)
+        {
+            var brand = NormalizeBrand(h.Brand);
+            var key = $"{brand}|{h.Name}";
+            if (mergedMap.TryGetValue(key, out var existing))
+            {
+                var updated = existing with
+                {
+                    BodyType = string.IsNullOrWhiteSpace(existing.BodyType) ? h.BodyType : existing.BodyType,
+                    BodyStyle = string.IsNullOrWhiteSpace(existing.BodyStyle) ? h.BodyStyle : existing.BodyStyle,
+                    Seats = existing.Seats ?? h.Seats,
+                    FuelTankL = existing.FuelTankL ?? h.FuelTankL,
+                    BootLitres = existing.BootLitres ?? h.BootLitres,
+                    GroundClearanceMm = existing.GroundClearanceMm ?? h.GroundClearanceMm
+                };
+                mergedMap[key] = updated;
+
+                var existingKeys = updated.Variants
+                    .Select(v => BuildVariantDedupKey(v.TrimName, v.NormalizedFuelLabel, v.Transmission))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var hv in h.Variants)
+                {
+                    var vk = BuildVariantDedupKey(hv.TrimName, hv.NormalizedFuelLabel, hv.Transmission);
+                    if (existingKeys.Add(vk))
+                        updated.Variants.Add(hv);
+                }
+            }
+            else
+            {
+                mergedMap[key] = new CatalogModel(
+                    h.Id, brand, h.Name, h.BodyType, h.BodyStyle,
+                    h.Seats, h.FuelTankL, h.BootLitres, h.GroundClearanceMm,
+                    h.KerbWeightKg, h.WarrantyYears, h.WarrantyKm,
+                    [.. h.Variants]);
+            }
+        }
+    }
+
+    public static (CatalogModel? Model, string InferredTrimHint) ResolveCatalogModel(CatalogDataset? dataset, string? make, string? model)
+    {
+        if (dataset == null || string.IsNullOrWhiteSpace(make) || string.IsNullOrWhiteSpace(model))
+            return (null, string.Empty);
+
+        var brand = NormalizeBrand(make);
+        var trimmedModel = model.Trim();
+
+        var exact = dataset.Models.FirstOrDefault(m =>
+            string.Equals(NormalizeBrand(m.Brand), brand, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(m.Name, trimmedModel, StringComparison.OrdinalIgnoreCase));
+        if (exact != null) return (exact, string.Empty);
+
+        var knownModels = DefaultModelsByBrand
+            .SelectMany(kv => kv.Value.Select(m => (Brand: kv.Key, Name: m)))
+            .ToList();
+        var (baseModel, remainder) = SplitHistoricalModelAndTrim(brand, trimmedModel, knownModels);
+        if (!string.IsNullOrWhiteSpace(baseModel))
+        {
+            var resolved = dataset.Models.FirstOrDefault(m =>
+                string.Equals(NormalizeBrand(m.Brand), brand, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(m.Name, baseModel, StringComparison.OrdinalIgnoreCase));
+            if (resolved != null) return (resolved, remainder);
+        }
+
+        // Longest prefix match against loaded catalog model names for this brand.
+        var brandModels = dataset.Models
+            .Where(m => string.Equals(NormalizeBrand(m.Brand), brand, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(m => m.Name.Length)
+            .ToList();
+        foreach (var bm in brandModels)
+        {
+            if (StartsWithToken(trimmedModel, bm.Name))
+                return (bm, trimmedModel[bm.Name.Length..].Trim());
+        }
+
+        return (null, string.Empty);
+    }
+
+    public static CatalogVariant? FindBestVariantMatch(List<CatalogVariant> candidates, string? variantHint, string? transmissionHint)
+    {
+        if (candidates.Count == 0) return null;
+        var normHint = NormalizeTrimToken(variantHint);
+        var normTrans = NormalizeTransToken(transmissionHint);
+
+        if (!string.IsNullOrWhiteSpace(normHint))
+        {
+            var exactBoth = candidates.FirstOrDefault(v =>
+                string.Equals(NormalizeTrimToken(v.TrimName), normHint, StringComparison.OrdinalIgnoreCase) &&
+                (string.IsNullOrWhiteSpace(normTrans) || string.Equals(NormalizeTransToken(v.Transmission), normTrans, StringComparison.OrdinalIgnoreCase)));
+            if (exactBoth != null) return exactBoth;
+
+            var exactTrim = candidates.FirstOrDefault(v =>
+                string.Equals(NormalizeTrimToken(v.TrimName), normHint, StringComparison.OrdinalIgnoreCase));
+            if (exactTrim != null) return exactTrim;
+
+            // Match combined trim+transmission tokens (e.g. "Zdi AMT" matching "Zdi Ags" with "5AMT (AGS)").
+            var hintWords = normHint.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var scored = candidates
+                .Select(v =>
+                {
+                    var label = NormalizeTrimToken($"{v.TrimName} {v.Transmission}");
+                    var score = hintWords.Count(w => label.Contains(w, StringComparison.OrdinalIgnoreCase));
+                    if (!string.IsNullOrWhiteSpace(normTrans) &&
+                        string.Equals(NormalizeTransToken(v.Transmission), normTrans, StringComparison.OrdinalIgnoreCase))
+                        score += 2;
+                    return (Variant: v, Score: score);
+                })
+                .Where(x => x.Score >= hintWords.Length && x.Score > 0)
+                .OrderByDescending(x => x.Score)
+                .FirstOrDefault();
+            if (scored.Variant != null) return scored.Variant;
+        }
+
+        return null;
+    }
+
+    private static string BuildVariantDedupKey(string trim, string fuelDisplay, string trans)
+    {
+        var t = NormalizeTrimToken(trim);
+        var tr = NormalizeTransToken(trans);
+        return $"{t}|{fuelDisplay}|{tr}";
+    }
+
+    private static string NormalizeTrimToken(string? trim)
+    {
+        if (string.IsNullOrWhiteSpace(trim)) return string.Empty;
+        var s = YearBracketRegex.Replace(trim, " ");
+        s = Regex.Replace(s, @"\bplus\b", "+", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"\s*\+\s*", "+ ");
+        s = Regex.Replace(s, @"\b(ags|amt)\b", "amt", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"\s+", " ").Trim().ToLowerInvariant();
+        return s;
+    }
+
+    private static string NormalizeTransToken(string? trans)
+    {
+        var t = (trans ?? string.Empty).Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(t)) return string.Empty;
+        if (t.Contains("amt") || t.Contains("ags") || t.Contains("auto") || t.Contains("cvt") || t.Contains("dct") || t.Contains("dsg") || t.Contains("at"))
+            return "auto";
+        if (t.Contains("manual") || t.Contains("mt"))
+            return "manual";
+        return t;
+    }
+
+    private static string FormatDetailedTransmission(string trimName, string rawType, int? gears)
+    {
+        var hasAgs = Regex.IsMatch(trimName, @"\bags\b", RegexOptions.IgnoreCase);
+        var hasAmt = Regex.IsMatch(trimName, @"\bamt\b", RegexOptions.IgnoreCase);
+        var g = gears is > 0 and < 12 ? gears.Value.ToString() : string.Empty;
+        if (hasAgs) return $"{g}AMT (AGS)";
+        if (hasAmt) return $"{g}AMT";
+        if (rawType.Contains("auto", StringComparison.OrdinalIgnoreCase))
+            return string.IsNullOrEmpty(g) ? "Automatic" : $"{g}AT";
+        if (rawType.Contains("manual", StringComparison.OrdinalIgnoreCase))
+            return string.IsNullOrEmpty(g) ? "Manual" : $"{g}MT";
+        return rawType;
+    }
+
+    private static string NormalizeTyreSize(string? raw)
+    {
+        var s = (raw ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(s)) return string.Empty;
+        var m = TyreCompactRegex.Match(s);
+        return m.Success ? $"{m.Groups[1].Value} R{m.Groups[2].Value}" : s;
     }
 
     public static IReadOnlyList<string> GetAvailableFuels(CatalogModel? model)
@@ -521,6 +838,7 @@ public static class IndianCarCatalogService
         if (variant.Engine?.PowerPs is > 0) parts.Add($"{variant.Engine.PowerPs.Value:0.#} PS");
         if (variant.Engine?.TorqueNm is > 0) parts.Add($"{variant.Engine.TorqueNm.Value:0.#} Nm");
         if (variant.Engine?.OfficialEfficiency is > 0) parts.Add($"Claimed {variant.Engine.OfficialEfficiency.Value:0.#} km/L");
+        if (!string.IsNullOrWhiteSpace(variant.TyreSize)) parts.Add($"Tyre {variant.TyreSize}");
         var tank = variant.TankCapacityOverrideL ?? model.FuelTankL;
         if (tank is > 0) parts.Add($"Tank {tank.Value:0.#} L");
         if (model.BootLitres is > 0) parts.Add($"Boot {model.BootLitres.Value} L");

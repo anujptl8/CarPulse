@@ -83,4 +83,49 @@ public class CarPulseV38Tests
         Assert.True(VehicleManualService.IsSafeHttpsUrl(parsed[0].Url));
         Assert.False(VehicleManualService.IsSafeHttpsUrl("http://example.com/manual.pdf"));
     }
+
+    [Fact]
+    public void DetailedSpecsCsv_IncludesBrezzaZdiAgs_FixesTypo_DedupsAndResolvesModel()
+    {
+        var detailedCsv = """
+            Make,Model,Variant,Fuel_Type,Type,Gears,Displacement,Power,Torque,Drivetrain,Seating_Capacity,Fuel_Tank_Capacity,ARAI_Certified_Mileage,Boot_Space,Ground_Clearance,Front_Tyre_&_Rim,Wheels_Size,Body_Type,Battery
+            Maruti Suzuki,Vitara Brezza,Zdi Ags,Diesel,Automatic,5,1248 cc,90PS@4000rpm,200Nm@1750rpm,FWD,5,48 litres,24.3 km/litre,328 litres,198 mm,215/60R16,215/60R16,SUV,
+            Maruti Suzuki,Vitara Brezza,Zdi+ Ags,Diesel,Manual,5,1248 cc,90PS@4000rpm,200Nm@1750rpm,FWD,5,48 litres,24.3 km/litre,328 litres,198 mm,215/60R16,215/60R16,SUV,
+            Maruti Suzuki R,Wagon,VXi,Petrol,Manual,5,998 cc,67PS@5500rpm,90Nm@3500rpm,FWD,5,32 litres,21.79 km/litre,341 litres,165 mm,165/70R14,165/70R14,Hatchback,
+            """;
+
+        var histCsv = """
+            Make,Model,Price,Year,Kilometer,Fuel Type,Transmission,Location,Color,Owner,Seller Type,Engine,Max Power,Max Torque,Drivetrain,Length,Width,Height,Seating Capacity,Fuel Tank Capacity
+            Maruti Suzuki,Vitara Brezza ZDi Plus AGS,920000,2019,38000,Diesel,Automatic,Delhi,White,First,Individual,1248 cc,89 bhp @ 4000 rpm,200 Nm @ 1750 rpm,FWD,3995,1790,1640,5.0,48.0
+            """;
+
+        var detailed = IndianCarCatalogService.ParseDetailedSpecsCsv(detailedCsv);
+        var hist = IndianCarCatalogService.ParseHistoricalCsv(histCsv);
+        var merged = IndianCarCatalogService.MergeCatalogs(null, hist, detailed);
+
+        // Brand & Wagon R alias normalization
+        Assert.Contains(merged.Models, m => m.Brand == "Maruti Suzuki" && m.Name == "Wagon R");
+
+        // Resolve messy saved Model "Brezza Zdi AMT" -> Brezza + Zdi Ags variant
+        var (brezza, trimHint) = IndianCarCatalogService.ResolveCatalogModel(merged, "Maruti Suzuki", "Brezza Zdi AMT");
+        Assert.NotNull(brezza);
+        Assert.Equal("Brezza", brezza!.Name);
+        Assert.Equal("Zdi AMT", trimHint);
+        Assert.Equal(328, brezza.BootLitres);
+        Assert.Equal(198, brezza.GroundClearanceMm);
+
+        // Dedup ZDi Plus AGS (v4) against Zdi+ Ags (detailed), keeping richer detailed row
+        Assert.Equal(2, brezza.Variants.Count);
+        var zdiAgs = IndianCarCatalogService.FindBestVariantMatch(brezza.Variants, trimHint, "");
+        Assert.NotNull(zdiAgs);
+        Assert.Equal("Zdi Ags", zdiAgs!.TrimName);
+        Assert.Equal("5AMT (AGS)", zdiAgs.Transmission);
+        Assert.Equal("215/60 R16", zdiAgs.TyreSize);
+        Assert.Contains("Tyre 215/60 R16", IndianCarCatalogService.BuildSpecsSummary(brezza, zdiAgs));
+
+        // Zdi+ Ags typo ("Manual" in CSV) corrected to 5AMT (AGS)
+        var zdiPlusAgs = Assert.Single(brezza.Variants, v => v.TrimName == "Zdi+ Ags");
+        Assert.Equal("5AMT (AGS)", zdiPlusAgs.Transmission);
+        Assert.True(IndianCarCatalogService.IsTrustedCatalogUrl(IndianCarCatalogService.DetailedSpecsCsvUrl));
+    }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.7.5
+
+- **Renamed Vehicles to My Garage:** Updated the side menu, page title, Home switcher, and helper prompts to say "My Garage".
+- **More older variants (incl. Brezza ZDi AMT/AGS):** Added an extra Indian car specs catalog so older models like Vitara Brezza ZDi AGS (AMT) appear with cleaner automatic labels and no duplicate entries.
+- **Better Vehicle Specs lookup:** Fetch Specs Online now matches vehicles even when the model name includes extra trim words (like "Brezza Zdi AMT"), and fills Tyre Size and Battery directly into their fields alongside the notes summary.
+
 ## v3.7.4
 
 - **Fixed vehicle edit freeze:** Fixed a bug where editing a saved vehicle, changing the Make, and choosing a Model could freeze or crash the app after loading car specs once.

@@ -71,8 +71,8 @@
         <ShellContent Title="Tyre Tracker" Route="tyres_drawer" ContentTemplate="{DataTemplate views:TyreTrackerPage}" />
     </FlyoutItem>
 
-    <FlyoutItem Title="Vehicles" Icon="nav_vehicles.png" FlyoutDisplayOptions="AsSingleItem">
-        <ShellContent Title="Vehicles" Route="vehicles_drawer" ContentTemplate="{DataTemplate views:VehiclesPage}" />
+    <FlyoutItem Title="My Garage" Icon="nav_vehicles.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="My Garage" Route="vehicles_drawer" ContentTemplate="{DataTemplate views:VehiclesPage}" />
     </FlyoutItem>
 
     <FlyoutItem Title="Settings" Icon="nav_settings.png" FlyoutDisplayOptions="AsSingleItem">
