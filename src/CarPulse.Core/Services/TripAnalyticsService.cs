@@ -11,6 +11,8 @@ public static class TripAnalyticsService
 {
     private const double EarthRadiusM = 6_371_000.0;
     private const double GravityMps2 = 9.80665;
+    private const string FreeMapTileUrl = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+    private const string DarkTileFilterCss = ".leaflet-tile-pane { filter: invert(96%) hue-rotate(180deg) brightness(88%) contrast(90%) saturate(65%); }";
 
     private static readonly Regex OverDistRegex = new(@"\b(?:over|above|more than|>|>=)\s*(\d+(?:\.\d+)?)\s*(?:km|kms|mi)?\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex UnderDistRegex = new(@"\b(?:under|below|less than|<|<=)\s*(\d+(?:\.\d+)?)\s*(?:km|kms|mi)?\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -590,9 +592,7 @@ public static class TripAnalyticsService
     {
         var bg = isDark ? "#0C1422" : "#F1F5F9";
         var fg = isDark ? "#E2E8F0" : "#0F172A";
-        var tileUrl = isDark
-            ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-            : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+        var tileFilterCss = isDark ? DarkTileFilterCss : string.Empty;
 
         var ptsJson = JsonSerializer.Serialize(points.Select((p, i) => new
         {
@@ -626,6 +626,7 @@ public static class TripAnalyticsService
             <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
             <style>
               html, body, #map { margin:0; padding:0; width:100%; height:100%; background:{{bg}}; color:{{fg}}; font-family:sans-serif; overflow:hidden; }
+              {{tileFilterCss}}
               #fallback { display:none; width:100%; height:100%; align-items:center; justify-content:center; flex-direction:column; }
               .legend { position:absolute; bottom:8px; left:8px; z-index:999; background:rgba(12,20,34,0.82); color:#E2E8F0; font-size:10px; padding:4px 8px; border-radius:8px; display:flex; gap:6px; align-items:center; }
               .dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
@@ -668,7 +669,7 @@ public static class TripAnalyticsService
               }
             } else {
               map = L.map('map', { zoomControl: true, attributionControl: true });
-              L.tileLayer('{{tileUrl}}', { maxZoom: 19, attribution: '&copy; OSM' }).addTo(map);
+              L.tileLayer('{{FreeMapTileUrl}}', { maxNativeZoom: 17, maxZoom: 19, attribution: '&copy; Esri &middot; OSM' }).addTo(map);
               if (pts.length > 0) {
                 for (let i = 1; i < pts.length; i++) {
                   const a = pts[i-1], b = pts[i];
@@ -701,9 +702,7 @@ public static class TripAnalyticsService
     public static string BuildAllRoadsMapHtml(IReadOnlyList<IReadOnlyList<TripPoint>> tracks, bool isDark)
     {
         var bg = isDark ? "#0C1422" : "#F1F5F9";
-        var tileUrl = isDark
-            ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-            : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+        var tileFilterCss = isDark ? DarkTileFilterCss : string.Empty;
 
         var simplified = tracks
             .Where(t => t.Count >= 2)
@@ -728,7 +727,7 @@ public static class TripAnalyticsService
             <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
             <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
             <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-            <style>html,body,#map{margin:0;padding:0;width:100%;height:100%;background:{{bg}};}</style>
+            <style>html,body,#map{margin:0;padding:0;width:100%;height:100%;background:{{bg}};}{{tileFilterCss}}</style>
             </head>
             <body>
             <div id="map"></div>
@@ -736,7 +735,7 @@ public static class TripAnalyticsService
             const tracks = {{tracksJson}};
             if (typeof L !== 'undefined') {
               const map = L.map('map', { zoomControl: true });
-              L.tileLayer('{{tileUrl}}', { maxZoom: 18, attribution: '&copy; OSM' }).addTo(map);
+              L.tileLayer('{{FreeMapTileUrl}}', { maxNativeZoom: 17, maxZoom: 19, attribution: '&copy; Esri &middot; OSM' }).addTo(map);
               const all = [];
               tracks.forEach(tr => {
                 L.polyline(tr, { color: '#00D4B6', weight: 3, opacity: 0.48 }).addTo(map);
@@ -754,9 +753,7 @@ public static class TripAnalyticsService
     public static string BuildLiveMapHtml(bool isDark)
     {
         var bg = isDark ? "#0C1422" : "#F1F5F9";
-        var tileUrl = isDark
-            ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-            : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+        var tileFilterCss = isDark ? DarkTileFilterCss : string.Empty;
 
         return $$"""
             <!DOCTYPE html>
@@ -765,7 +762,7 @@ public static class TripAnalyticsService
             <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
             <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
             <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-            <style>html,body,#map{margin:0;padding:0;width:100%;height:100%;background:{{bg}};}</style>
+            <style>html,body,#map{margin:0;padding:0;width:100%;height:100%;background:{{bg}};}{{tileFilterCss}}</style>
             </head>
             <body>
             <div id="map"></div>
@@ -773,7 +770,7 @@ public static class TripAnalyticsService
             let map, line, marker;
             if (typeof L !== 'undefined') {
               map = L.map('map', { zoomControl: false, attributionControl: false }).setView([20.5937, 78.9629], 5);
-              L.tileLayer('{{tileUrl}}', { maxZoom: 19 }).addTo(map);
+              L.tileLayer('{{FreeMapTileUrl}}', { maxNativeZoom: 17, maxZoom: 19 }).addTo(map);
               line = L.polyline([], { color: '#00D4B6', weight: 4.5, opacity: 0.92 }).addTo(map);
             }
             window.setLiveTrack = function(coords) {

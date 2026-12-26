@@ -41,10 +41,13 @@ public class AppUpdateTests
             DownloadUrl = "https://github.com/anujptl8/CarPulse/releases/download/v3.2/CarPulse-v3.2-arm64.apk"
         };
 
-        Assert.True(AppUpdateChecker.ShouldShowPopup(update, popupPostponed: false, "3.1.0"));
-        Assert.False(AppUpdateChecker.ShouldShowPopup(update, popupPostponed: true, "3.1.0"));
-        Assert.False(AppUpdateChecker.ShouldShowPopup(update, popupPostponed: true, "2.0.0"));
-        Assert.False(AppUpdateChecker.ShouldShowPopup(update, popupPostponed: false, "3.2.0"));
+        Assert.True(AppUpdateChecker.ShouldShowPopup(update, postponedUntilUtc: null, "3.1.0", atTopOfHour));
+        var postponedUntil = atTopOfHour + AppUpdateChecker.PostponeDuration;
+        Assert.False(AppUpdateChecker.ShouldShowPopup(update, postponedUntil, "3.1.0", atTopOfHour.AddHours(1)));
+        Assert.False(AppUpdateChecker.ShouldShowBanner(update, postponedUntil, "3.1.0", atTopOfHour.AddHours(47)));
+        Assert.True(AppUpdateChecker.ShouldShowPopup(update, postponedUntil, "3.1.0", atTopOfHour.AddDays(2)));
+        Assert.True(AppUpdateChecker.ShouldShowBanner(update, postponedUntil, "3.1.0", atTopOfHour.AddDays(2).AddMinutes(1)));
+        Assert.False(AppUpdateChecker.ShouldShowPopup(update, postponedUntilUtc: null, "3.2.0", atTopOfHour));
     }
 
     [Fact]

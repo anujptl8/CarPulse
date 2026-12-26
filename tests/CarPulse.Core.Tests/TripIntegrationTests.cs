@@ -117,9 +117,23 @@ public class TripIntegrationTests
             new() { TimestampUtc = t0, Lat = 18.52, Lon = 73.85, SpeedKmh = 30 },
             new() { TimestampUtc = t0.AddSeconds(10), Lat = 18.521, Lon = 73.851, SpeedKmh = 55 }
         };
-        Assert.Contains("leaflet", TripAnalyticsService.BuildTripMapHtml(samplePts, [], [], isDark: true));
-        Assert.Contains("leaflet", TripAnalyticsService.BuildAllRoadsMapHtml([samplePts], isDark: false));
-        Assert.Contains("setLiveTrack", TripAnalyticsService.BuildLiveMapHtml(isDark: true));
+        var tripHtmlDark = TripAnalyticsService.BuildTripMapHtml(samplePts, [], [], isDark: true);
+        var roadsHtmlLight = TripAnalyticsService.BuildAllRoadsMapHtml([samplePts], isDark: false);
+        var liveHtmlDark = TripAnalyticsService.BuildLiveMapHtml(isDark: true);
+
+        Assert.Contains("leaflet", tripHtmlDark);
+        Assert.Contains("arcgisonline.com", tripHtmlDark);
+        Assert.Contains("maxNativeZoom: 17", tripHtmlDark);
+        Assert.Contains("invert(", tripHtmlDark);
+        Assert.DoesNotContain("cartocdn", tripHtmlDark, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Contains("arcgisonline.com", roadsHtmlLight);
+        Assert.DoesNotContain("cartocdn", roadsHtmlLight, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("invert(", roadsHtmlLight);
+
+        Assert.Contains("setLiveTrack", liveHtmlDark);
+        Assert.Contains("arcgisonline.com", liveHtmlDark);
+        Assert.DoesNotContain("cartocdn", liveHtmlDark, StringComparison.OrdinalIgnoreCase);
         Assert.StartsWith("https://www.google.com/maps/", TripAnalyticsService.BuildGoogleMapsUrl(18.52, 73.85));
     }
 

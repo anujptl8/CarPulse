@@ -12,6 +12,7 @@ public partial class DashboardPage : ContentPage
     private DashboardPeriod _period = DashboardPeriod.AllTime;
     private bool _animatedOnce;
     private bool _subscribed;
+    private CancellationTokenSource? _toastCts;
 
     private readonly SimpleLineChartDrawable _effDrawable = new() { LineColor = Color.FromArgb("#00D4B6") };
     private readonly SimpleLineChartDrawable _priceDrawable = new() { LineColor = Color.FromArgb("#38BDF8"), ValueFormat = "0.#" };
@@ -34,7 +35,10 @@ public partial class DashboardPage : ContentPage
         {
             _subscribed = true;
             _state.DataChanged += OnDataChanged;
+            _updater.UpdateStateChanged += OnUpdateStateChanged;
+            _updater.ToastRequested += OnToastRequested;
         }
+        RefreshUpdateBanner();
         PeriodBar.RefreshThemeColors();
         if (!_animatedOnce)
             RootStack.Opacity = 0;
@@ -48,11 +52,55 @@ public partial class DashboardPage : ContentPage
         _ = CheckForAppUpdateAsync();
     }
 
+    private void OnUpdateStateChanged() => MainThread.BeginInvokeOnMainThread(RefreshUpdateBanner);
+
+    private void OnToastRequested(string message, int durationMs) =>
+        MainThread.BeginInvokeOnMainThread(() => _ = ShowToastAsync(message, durationMs));
+
+    private void RefreshUpdateBanner()
+    {
+        var show = _updater.ShouldShowBanner && _updater.AvailableUpdate != null;
+        UpdateBanner.IsVisible = show;
+        if (show)
+            UpdateBannerText.Text = $"v{AppInfo.Current.VersionString} → v{_updater.AvailableUpdate!.LatestVersion}";
+    }
+
+    private async Task ShowToastAsync(string message, int durationMs)
+    {
+        try { _toastCts?.Cancel(); } catch { }
+        var cts = new CancellationTokenSource();
+        _toastCts = cts;
+        try
+        {
+            ToastLabel.Text = message;
+            ToastBanner.IsVisible = true;
+            await ToastBanner.FadeToAsync(1, 160);
+            await Task.Delay(durationMs, cts.Token);
+            await ToastBanner.FadeToAsync(0, 220);
+            ToastBanner.IsVisible = false;
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (ReferenceEquals(_toastCts, cts)) _toastCts = null;
+            cts.Dispose();
+        }
+    }
+
+    private async void OnUpdateBannerUpdateClicked(object? sender, EventArgs e)
+    {
+        if (Shell.Current != null)
+            await Shell.Current.GoToAsync($"{nameof(SettingsPage)}?startUpdate=1");
+    }
+
+    private void OnUpdateBannerPostponeClicked(object? sender, EventArgs e) => _updater.PostponeUpdate();
+
     private async Task CheckForAppUpdateAsync()
     {
         try
         {
             await _updater.MaybeShowPopupAsync(this);
+            RefreshUpdateBanner();
         }
         catch { }
     }
@@ -63,6 +111,8 @@ public partial class DashboardPage : ContentPage
         {
             _subscribed = false;
             _state.DataChanged -= OnDataChanged;
+            _updater.UpdateStateChanged -= OnUpdateStateChanged;
+            _updater.ToastRequested -= OnToastRequested;
         }
         base.OnDisappearing();
     }

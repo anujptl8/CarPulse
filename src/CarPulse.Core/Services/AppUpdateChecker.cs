@@ -23,6 +23,7 @@ public static class AppUpdateChecker
     public const string LatestReleaseApiUrl = "https://api.github.com/repos/anujptl8/CarPulse/releases/latest";
     public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(1);
     public static readonly TimeSpan InstantCheckCooldown = TimeSpan.FromSeconds(15);
+    public static readonly TimeSpan PostponeDuration = TimeSpan.FromDays(2);
 
     public static Version? ParseVersion(string? raw)
     {
@@ -67,8 +68,14 @@ public static class AppUpdateChecker
                lastLocal.Hour != curLocal.Hour;
     }
 
-    public static bool ShouldShowPopup(AvailableUpdate? update, bool popupPostponed, string currentVersion) =>
-        update != null && !popupPostponed && IsNewerVersion(currentVersion, update.LatestVersion);
+    public static bool IsPostponed(DateTime? postponedUntilUtc, DateTime nowUtc) =>
+        postponedUntilUtc.HasValue && nowUtc.ToUniversalTime() < postponedUntilUtc.Value.ToUniversalTime();
+
+    public static bool ShouldShowPopup(AvailableUpdate? update, DateTime? postponedUntilUtc, string currentVersion, DateTime nowUtc) =>
+        update != null && !IsPostponed(postponedUntilUtc, nowUtc) && IsNewerVersion(currentVersion, update.LatestVersion);
+
+    public static bool ShouldShowBanner(AvailableUpdate? update, DateTime? postponedUntilUtc, string currentVersion, DateTime nowUtc) =>
+        ShouldShowPopup(update, postponedUntilUtc, currentVersion, nowUtc);
 
     public static bool IsTrustedDownloadUrl(string? url)
     {

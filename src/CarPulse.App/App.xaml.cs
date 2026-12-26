@@ -32,13 +32,7 @@ public partial class App : Application
             _shell = new AppShell(_state);
             _mainWindow = new Window(_shell);
             _ = _state.SyncWidgetAndRemindersAsync();
-        MainThread.BeginInvokeOnMainThread(async () =>
-        {
-            await Task.Delay(120);
-            var page = Shell.Current?.CurrentPage;
-            if (page != null && !IsLocked)
-                try { await _updater.MaybeShowPopupAsync(page); } catch { }
-        });
+            _ = WaitAndPromptUpdateAsync();
         }
         _mainWindow.Resumed += OnWindowResumed;
         return _mainWindow;
@@ -47,16 +41,7 @@ public partial class App : Application
     private void OnWindowResumed(object? sender, EventArgs e)
     {
         if (IsLocked) return;
-        MainThread.BeginInvokeOnMainThread(async () =>
-        {
-            try
-            {
-                var page = Shell.Current?.CurrentPage;
-                if (page != null)
-                    await _updater.MaybeShowPopupAsync(page);
-            }
-            catch { }
-        });
+        _ = WaitAndPromptUpdateAsync();
     }
 
     private void OnUnlocked()
@@ -67,13 +52,7 @@ public partial class App : Application
             _mainWindow.Page = _shell;
 
         _ = _state.SyncWidgetAndRemindersAsync();
-        MainThread.BeginInvokeOnMainThread(async () =>
-        {
-            await Task.Delay(120);
-            var page = Shell.Current?.CurrentPage;
-            if (page != null && !IsLocked)
-                try { await _updater.MaybeShowPopupAsync(page); } catch { }
-        });
+        _ = WaitAndPromptUpdateAsync();
 
         var route = MainActivity.ConsumePendingDeepLink();
         if (route != null)
@@ -86,6 +65,23 @@ public partial class App : Application
             });
         }
     }
+
+    private Task WaitAndPromptUpdateAsync() => MainThread.InvokeOnMainThreadAsync(async () =>
+    {
+        try
+        {
+            for (int i = 0; i < 25; i++)
+            {
+                if (!IsLocked && Shell.Current?.CurrentPage != null)
+                    break;
+                await Task.Delay(200);
+            }
+            var page = Shell.Current?.CurrentPage;
+            if (page != null && !IsLocked)
+                await _updater.MaybeShowPopupAsync(page);
+        }
+        catch { }
+    });
 
     public static void TriggerUnlockPrompt()
     {

@@ -10,6 +10,28 @@
             <ScrollView>
                 <VerticalStackLayout x:Name="RootStack" Padding="14,10,14,96" Spacing="12">
 
+                    <!-- Update Available Banner -->
+                    <Border x:Name="UpdateBanner" IsVisible="False"
+                            BackgroundColor="{AppThemeBinding Light=#CCFBF1, Dark=#0D3338}"
+                            Stroke="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}"
+                            StrokeThickness="1.2"
+                            StrokeShape="RoundRectangle 14"
+                            Padding="12,10">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                                <Label Text="Update Available" FontFamily="OpenSansSemibold" FontSize="13.5"
+                                       TextColor="{AppThemeBinding Light=#0F172A, Dark=#F8FAFC}" />
+                                <Label x:Name="UpdateBannerText" Text="" FontSize="11.5"
+                                       TextColor="{AppThemeBinding Light=#115E59, Dark=#99F6E4}" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="Postpone" Style="{StaticResource SecondaryButton}"
+                                    FontSize="11.5" Padding="10,5" MinimumHeightRequest="34" VerticalOptions="Center"
+                                    Clicked="OnUpdateBannerPostponeClicked" />
+                            <Button Grid.Column="2" Text="Update" FontSize="11.5" Padding="12,5" MinimumHeightRequest="34"
+                                    VerticalOptions="Center" Clicked="OnUpdateBannerUpdateClicked" />
+                        </Grid>
+                    </Border>
+
                     <!-- Vehicle Header (tap to switch vehicle) -->
                     <VerticalStackLayout Spacing="1">
                         <HorizontalStackLayout Spacing="6" HorizontalOptions="Start">
@@ -163,6 +185,15 @@
         </RefreshView>
 
         <Button x:Name="FabBtn" Style="{StaticResource FabButton}" Clicked="OnFabClicked" />
+
+        <!-- In-app Toast (5s on postpone) -->
+        <Border x:Name="ToastBanner" IsVisible="False" Opacity="0" InputTransparent="True"
+                BackgroundColor="#0F172A" Stroke="#00D4B6" StrokeThickness="1"
+                StrokeShape="RoundRectangle 12" Padding="14,10"
+                HorizontalOptions="Center" VerticalOptions="End" Margin="16,0,16,24">
+            <Label x:Name="ToastLabel" Text="" FontSize="12.5" FontFamily="OpenSansSemibold"
+                   TextColor="White" HorizontalTextAlignment="Center" />
+        </Border>
     </Grid>
 
 </ContentPage>

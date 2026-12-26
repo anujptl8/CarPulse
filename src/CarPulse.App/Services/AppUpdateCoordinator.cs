@@ -35,6 +35,7 @@ public sealed class AppUpdateCoordinator
     private CancellationTokenSource? _downloadCts;
     private string _lastPromptedVersion = string.Empty;
     private DateTime _lastAttemptUtc = DateTime.MinValue;
+    private DateTime _lastPromptedUtc = DateTime.MinValue;
 
     public AvailableUpdate? AvailableUpdate { get; private set; }
     public UpdateDownloadPhase DownloadPhase { get; private set; } = UpdateDownloadPhase.Idle;
@@ -42,8 +43,11 @@ public sealed class AppUpdateCoordinator
     public string StatusMessage { get; private set; } = string.Empty;
     public string DownloadedApkPath { get; private set; } = string.Empty;
     public DateTime? LastCheckedUtc => _settingsStore.LoadUpdateLastCheckUtc();
+    public DateTime? PostponedUntilUtc => _settingsStore.LoadUpdatePostponedUntilUtc();
+    public bool ShouldShowBanner => AppUpdateChecker.ShouldShowBanner(AvailableUpdate, _settingsStore.LoadUpdatePostponedUntilUtc(), AppInfo.Current.VersionString, DateTime.UtcNow);
 
     public event Action? UpdateStateChanged;
+    public event Action<string, int>? ToastRequested;
 
     private string UpdatesDirectory => Path.Combine(FileSystem.CacheDirectory, "updates");
 
@@ -62,6 +66,9 @@ public sealed class AppUpdateCoordinator
 
     private void LoadCachedState()
     {
+        // Clear legacy permanent postpone flag so upgrades honor the 2-day postpone timer.
+        _settingsStore.ClearLegacyUpdatePopupPostponed();
+
         var currentVer = AppInfo.Current.VersionString;
         var cached = AppUpdateChecker.DeserializeUpdate(_settingsStore.LoadUpdateCachedJson());
         if (cached != null && AppUpdateChecker.IsNewerVersion(currentVer, cached.LatestVersion))
@@ -72,6 +79,7 @@ public sealed class AppUpdateCoordinator
         else if (cached != null)
         {
             _settingsStore.SaveUpdateCachedJson(string.Empty);
+            _settingsStore.SaveUpdatePostponedUntilUtc(null);
             CleanupDownloadedFiles();
         }
 
@@ -179,6 +187,7 @@ public sealed class AppUpdateCoordinator
 
             AvailableUpdate = null;
             _settingsStore.SaveUpdateCachedJson(string.Empty);
+            _settingsStore.SaveUpdatePostponedUntilUtc(null);
             CleanupDownloadedFiles();
             ResetDownloadState();
             RaiseStateChanged();
@@ -194,6 +203,16 @@ public sealed class AppUpdateCoordinator
         }
     }
 
+    public void PostponeUpdate()
+    {
+        _settingsStore.SaveUpdatePostponedUntilUtc(DateTime.UtcNow + AppUpdateChecker.PostponeDuration);
+        _lastPromptedVersion = string.Empty;
+        _lastPromptedUtc = DateTime.MinValue;
+        RaiseStateChanged();
+        MainThread.BeginInvokeOnMainThread(() =>
+            ToastRequested?.Invoke("You can update later in Settings.", 5000));
+    }
+
     public async Task MaybeShowPopupAsync(Page hostPage, bool force = false)
     {
         if (App.IsLocked) return;
@@ -202,16 +221,19 @@ public sealed class AppUpdateCoordinator
         if (App.IsLocked) return;
 
         var currentVer = AppInfo.Current.VersionString;
-        if (!AppUpdateChecker.ShouldShowPopup(update, _settingsStore.LoadUpdatePopupPostponed(), currentVer))
+        var nowUtc = DateTime.UtcNow;
+        if (!AppUpdateChecker.ShouldShowPopup(update, _settingsStore.LoadUpdatePostponedUntilUtc(), currentVer, nowUtc))
             return;
 
-        if (string.Equals(_lastPromptedVersion, update!.LatestVersion, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(_lastPromptedVersion, update!.LatestVersion, StringComparison.OrdinalIgnoreCase) &&
+            (nowUtc - _lastPromptedUtc) < AppUpdateChecker.PostponeDuration)
             return;
 
         _lastPromptedVersion = update.LatestVersion;
+        _lastPromptedUtc = nowUtc;
         var doUpdate = await hostPage.DisplayAlertAsync(
             "Update Available",
-            $"An update is available.\n\nCurrent version: v{currentVer}\nNew version: v{update.LatestVersion}",
+            $"An update is available.\n\nCurrent version: v{currentVer}\nNew version: v{update.LatestVersion}\n\nPostponing hides this notice for 2 days.",
             "Update",
             "Postpone");
 
@@ -222,7 +244,7 @@ public sealed class AppUpdateCoordinator
         }
         else
         {
-            _settingsStore.SaveUpdatePopupPostponed(true);
+            PostponeUpdate();
         }
     }
 

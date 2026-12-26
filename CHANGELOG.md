@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.8.1
+
+- **Free maps without API key:** Switched Trips maps from Carto to free Esri World Street Map tiles (with automatic dark styling in dark mode), removing the API key prompt.
+- **Update banner on Home:** Added a visible "Update Available" banner at the top of Home whenever a newer version is out, with Update and Postpone buttons.
+- **2-day postpone & reminder toast:** Postponing an update now pauses the popup and Home banner for 2 days instead of forever (the Settings update card stays available), and shows a 5-second message letting you know you can update later in Settings.
+
 ## v3.8.0
 
 - **New Trips tab:** Added a Trips tab in the bottom bar and moved Service & Parts into the side menu.
