@@ -29,6 +29,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<AppStateService>();
         builder.Services.AddSingleton<AppUpdateCoordinator>();
         builder.Services.AddSingleton<CarCatalogClient>();
+        builder.Services.AddSingleton<TripRecorderManager>();
 
         // Pages (Shell resolves via DI)
         builder.Services.AddTransient<DashboardPage>();
@@ -49,6 +50,10 @@ public static class MauiProgram
         builder.Services.AddTransient<DocumentVaultPage>();
         builder.Services.AddTransient<VehicleSpecsPage>();
         builder.Services.AddTransient<TyreTrackerPage>();
+        builder.Services.AddTransient<TripsPage>();
+        builder.Services.AddTransient<TripDetailPage>();
+        builder.Services.AddTransient<TripInsightsPage>();
+        builder.Services.AddTransient<TripSettingsPage>();
 
         return builder.Build();
     }

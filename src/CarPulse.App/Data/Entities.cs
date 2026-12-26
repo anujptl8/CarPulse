@@ -28,6 +28,10 @@ public sealed class VehicleRow
     public DateTime? RegistrationExpiryUtc { get; set; }
     public DateTime? EmissionExpiryUtc { get; set; }
     public string PhotoPath { get; set; } = string.Empty;
+    public string BluetoothDeviceAddress { get; set; } = string.Empty;
+    public string BluetoothDeviceName { get; set; } = string.Empty;
+    public bool AutoRecordOnBluetooth { get; set; }
+    public int AutoStopStandstillMinutes { get; set; } = 15;
     public string Notes { get; set; } = string.Empty;
     public bool IsArchived { get; set; }
     public DateTime CreatedAtUtc { get; set; }
@@ -45,7 +49,12 @@ public sealed class VehicleRow
         InsuranceExpiryUtc = AsUtc(InsuranceExpiryUtc),
         RegistrationExpiryUtc = AsUtc(RegistrationExpiryUtc),
         EmissionExpiryUtc = AsUtc(EmissionExpiryUtc),
-        PhotoPath = PhotoPath, Notes = Notes, IsArchived = IsArchived,
+        PhotoPath = PhotoPath,
+        BluetoothDeviceAddress = BluetoothDeviceAddress,
+        BluetoothDeviceName = BluetoothDeviceName,
+        AutoRecordOnBluetooth = AutoRecordOnBluetooth,
+        AutoStopStandstillMinutes = AutoStopStandstillMinutes > 0 ? AutoStopStandstillMinutes : 15,
+        Notes = Notes, IsArchived = IsArchived,
         CreatedAtUtc = AsUtc(CreatedAtUtc)
     };
 
@@ -62,7 +71,12 @@ public sealed class VehicleRow
         InsuranceExpiryUtc = v.InsuranceExpiryUtc,
         RegistrationExpiryUtc = v.RegistrationExpiryUtc,
         EmissionExpiryUtc = v.EmissionExpiryUtc,
-        PhotoPath = v.PhotoPath, Notes = v.Notes, IsArchived = v.IsArchived,
+        PhotoPath = v.PhotoPath,
+        BluetoothDeviceAddress = v.BluetoothDeviceAddress,
+        BluetoothDeviceName = v.BluetoothDeviceName,
+        AutoRecordOnBluetooth = v.AutoRecordOnBluetooth,
+        AutoStopStandstillMinutes = v.AutoStopStandstillMinutes > 0 ? v.AutoStopStandstillMinutes : 15,
+        Notes = v.Notes, IsArchived = v.IsArchived,
         CreatedAtUtc = v.CreatedAtUtc
     };
 
@@ -266,6 +280,26 @@ public sealed class TripEntryRow
     public double? EndOdometerKm { get; set; }
     public double DistanceKm { get; set; }
     public double? EstimatedFuelCost { get; set; }
+    public bool IsPassenger { get; set; }
+    public string Tags { get; set; } = string.Empty;
+    public double TotalSeconds { get; set; }
+    public double MovingSeconds { get; set; }
+    public double IdleSeconds { get; set; }
+    public double AvgSpeedKmh { get; set; }
+    public double CruisingSpeedKmh { get; set; }
+    public double MaxSpeedKmh { get; set; }
+    public double ElevationGainM { get; set; }
+    public double ElevationLossM { get; set; }
+    public int HardBrakes { get; set; }
+    public int HardAccels { get; set; }
+    public int StopCount { get; set; }
+    public int FluidityScore { get; set; }
+    public double? StartLat { get; set; }
+    public double? StartLon { get; set; }
+    public double? EndLat { get; set; }
+    public double? EndLon { get; set; }
+    public bool RecordedViaGps { get; set; }
+    public string Source { get; set; } = "Manual";
     public string Notes { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; }
 
@@ -277,6 +311,13 @@ public sealed class TripEntryRow
         EndedAtUtc = VehicleRow.AsUtc(EndedAtUtc),
         StartOdometerKm = StartOdometerKm, EndOdometerKm = EndOdometerKm,
         DistanceKm = DistanceKm, EstimatedFuelCost = EstimatedFuelCost,
+        IsPassenger = IsPassenger, Tags = Tags,
+        TotalSeconds = TotalSeconds, MovingSeconds = MovingSeconds, IdleSeconds = IdleSeconds,
+        AvgSpeedKmh = AvgSpeedKmh, CruisingSpeedKmh = CruisingSpeedKmh, MaxSpeedKmh = MaxSpeedKmh,
+        ElevationGainM = ElevationGainM, ElevationLossM = ElevationLossM,
+        HardBrakes = HardBrakes, HardAccels = HardAccels, StopCount = StopCount, FluidityScore = FluidityScore,
+        StartLat = StartLat, StartLon = StartLon, EndLat = EndLat, EndLon = EndLon,
+        RecordedViaGps = RecordedViaGps, Source = string.IsNullOrWhiteSpace(Source) ? "Manual" : Source,
         Notes = Notes, CreatedAtUtc = VehicleRow.AsUtc(CreatedAtUtc)
     };
 
@@ -287,6 +328,13 @@ public sealed class TripEntryRow
         StartedAtUtc = t.StartedAtUtc, EndedAtUtc = t.EndedAtUtc,
         StartOdometerKm = t.StartOdometerKm, EndOdometerKm = t.EndOdometerKm,
         DistanceKm = t.DistanceKm, EstimatedFuelCost = t.EstimatedFuelCost,
+        IsPassenger = t.IsPassenger, Tags = t.Tags,
+        TotalSeconds = t.TotalSeconds, MovingSeconds = t.MovingSeconds, IdleSeconds = t.IdleSeconds,
+        AvgSpeedKmh = t.AvgSpeedKmh, CruisingSpeedKmh = t.CruisingSpeedKmh, MaxSpeedKmh = t.MaxSpeedKmh,
+        ElevationGainM = t.ElevationGainM, ElevationLossM = t.ElevationLossM,
+        HardBrakes = t.HardBrakes, HardAccels = t.HardAccels, StopCount = t.StopCount, FluidityScore = t.FluidityScore,
+        StartLat = t.StartLat, StartLon = t.StartLon, EndLat = t.EndLat, EndLon = t.EndLon,
+        RecordedViaGps = t.RecordedViaGps, Source = t.Source,
         Notes = t.Notes, CreatedAtUtc = t.CreatedAtUtc
     };
 }
@@ -499,5 +547,50 @@ public sealed class ChecklistRow
         LastCompletedOdometerKm = c.LastCompletedOdometerKm,
         CompletedCount = c.CompletedCount, IsBuiltIn = c.IsBuiltIn,
         CreatedAtUtc = c.CreatedAtUtc
+    };
+}
+
+[Table("trip_tracks")]
+public sealed class TripTrackRow
+{
+    [PrimaryKey] public string TripId { get; set; } = string.Empty;
+    [Indexed] public string VehicleId { get; set; } = string.Empty;
+    public string PointsJson { get; set; } = "[]";
+}
+
+[Table("privacy_zones")]
+public sealed class PrivacyZoneRow
+{
+    [PrimaryKey] public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public double Lat { get; set; }
+    public double Lon { get; set; }
+    public double RadiusMeters { get; set; } = 300;
+
+    public PrivacyZone ToDomain() => new() { Id = Id, Name = Name, Lat = Lat, Lon = Lon, RadiusMeters = RadiusMeters };
+    public static PrivacyZoneRow FromDomain(PrivacyZone z) => new() { Id = z.Id, Name = z.Name, Lat = z.Lat, Lon = z.Lon, RadiusMeters = z.RadiusMeters };
+}
+
+[Table("parked_locations")]
+public sealed class ParkedLocationRow
+{
+    [PrimaryKey] public string VehicleId { get; set; } = string.Empty;
+    public double Lat { get; set; }
+    public double Lon { get; set; }
+    public DateTime ParkedAtUtc { get; set; }
+    public string TripId { get; set; } = string.Empty;
+    public string PlaceLabel { get; set; } = string.Empty;
+
+    public ParkedLocation ToDomain() => new()
+    {
+        VehicleId = VehicleId, Lat = Lat, Lon = Lon,
+        ParkedAtUtc = VehicleRow.AsUtc(ParkedAtUtc),
+        TripId = TripId, PlaceLabel = PlaceLabel
+    };
+
+    public static ParkedLocationRow FromDomain(ParkedLocation p) => new()
+    {
+        VehicleId = p.VehicleId, Lat = p.Lat, Lon = p.Lon,
+        ParkedAtUtc = p.ParkedAtUtc, TripId = p.TripId, PlaceLabel = p.PlaceLabel
     };
 }

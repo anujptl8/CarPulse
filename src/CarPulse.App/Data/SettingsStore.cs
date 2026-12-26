@@ -29,6 +29,9 @@ public sealed class SettingsStore
     internal const string KeyUpdateDownloadedVersion = "cp_update_downloaded_version";
     internal const string KeyUpdateETag = "cp_update_etag";
     internal const string KeyUpdateETagAppVersion = "cp_update_etag_app_ver";
+    internal const string KeyTripLookupPlaceNames = "cp_trip_lookup_places";
+    internal const string KeyTripHidePrivacyInApp = "cp_trip_hide_privacy_app";
+    internal const string KeyTripStandstillMin = "cp_trip_standstill_min";
 
     public AppSettings Load() => new()
     {
@@ -49,7 +52,10 @@ public sealed class SettingsStore
         AppLockEnabled = Preferences.Default.Get(KeyAppLock, false),
         NotificationsEnabled = Preferences.Default.Get(KeyNotifications, false),
         AutoBackupEnabled = Preferences.Default.Get(KeyAutoBackup, true),
-        LastAutoBackupText = Preferences.Default.Get(KeyLastAutoBackup, string.Empty)
+        LastAutoBackupText = Preferences.Default.Get(KeyLastAutoBackup, string.Empty),
+        TripLookupPlaceNames = Preferences.Default.Get(KeyTripLookupPlaceNames, true),
+        TripHidePrivacyZonesInApp = Preferences.Default.Get(KeyTripHidePrivacyInApp, false),
+        TripStandstillMinutes = Preferences.Default.Get(KeyTripStandstillMin, 15)
     };
 
     public void Save(AppSettings s)
@@ -72,6 +78,9 @@ public sealed class SettingsStore
         Preferences.Default.Set(KeyNotifications, s.NotificationsEnabled);
         Preferences.Default.Set(KeyAutoBackup, s.AutoBackupEnabled);
         Preferences.Default.Set(KeyLastAutoBackup, s.LastAutoBackupText ?? string.Empty);
+        Preferences.Default.Set(KeyTripLookupPlaceNames, s.TripLookupPlaceNames);
+        Preferences.Default.Set(KeyTripHidePrivacyInApp, s.TripHidePrivacyZonesInApp);
+        Preferences.Default.Set(KeyTripStandstillMin, Math.Clamp(s.TripStandstillMinutes, 2, 120));
     }
 
     public void SaveLastAutoBackup(string text) =>

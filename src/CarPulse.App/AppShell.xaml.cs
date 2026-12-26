@@ -31,6 +31,11 @@ public partial class AppShell : Shell
             Routing.RegisterRoute(nameof(DocumentVaultPage), typeof(DocumentVaultPage));
             Routing.RegisterRoute(nameof(VehicleSpecsPage), typeof(VehicleSpecsPage));
             Routing.RegisterRoute(nameof(TyreTrackerPage), typeof(TyreTrackerPage));
+            Routing.RegisterRoute(nameof(ServiceLogPage), typeof(ServiceLogPage));
+            Routing.RegisterRoute(nameof(TripsPage), typeof(TripsPage));
+            Routing.RegisterRoute(nameof(TripDetailPage), typeof(TripDetailPage));
+            Routing.RegisterRoute(nameof(TripInsightsPage), typeof(TripInsightsPage));
+            Routing.RegisterRoute(nameof(TripSettingsPage), typeof(TripSettingsPage));
         }
 
         _state.DataChanged += RefreshHeader;

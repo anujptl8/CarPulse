@@ -1,0 +1,144 @@
+using CarPulse.Core.Models;
+using CarPulse.Core.Services;
+
+namespace CarPulse.Core.Tests;
+
+public class TripIntegrationTests
+{
+    [Fact]
+    public void AnalyzeTrack_ComputesDistanceStopsEventsBandsAndFluidity()
+    {
+        var t0 = new DateTime(2026, 12, 20, 8, 0, 0, DateTimeKind.Utc);
+        var pts = new List<TripPoint>();
+        double lat = 18.5204;
+        double lon = 73.8567;
+
+        // 10 steady points accelerating to ~50 km/h moving north (~0.00028 deg per 2s ≈ 15.5 m/s ≈ 55 km/h)
+        for (int i = 0; i < 12; i++)
+        {
+            lat += 0.00025;
+            pts.Add(new TripPoint { TimestampUtc = t0.AddSeconds(i * 2), Lat = lat, Lon = lon, SpeedKmh = 54, AltitudeM = 560 + i * 1.5, AccuracyM = 5 });
+        }
+
+        // Sudden hard brake to 5 km/h in 2 seconds
+        pts.Add(new TripPoint { TimestampUtc = t0.AddSeconds(24), Lat = lat + 0.00005, Lon = lon, SpeedKmh = 5, AltitudeM = 578, AccuracyM = 5 });
+
+        // 16-minute stop at the same coordinate
+        var stopStart = t0.AddSeconds(26);
+        for (int m = 0; m <= 16; m++)
+        {
+            pts.Add(new TripPoint { TimestampUtc = stopStart.AddMinutes(m), Lat = lat + 0.00005, Lon = lon, SpeedKmh = 0, AltitudeM = 578, AccuracyM = 5 });
+        }
+
+        // Resume driving
+        var afterStop = stopStart.AddMinutes(16);
+        for (int i = 1; i <= 5; i++)
+        {
+            lat += 0.00025;
+            pts.Add(new TripPoint { TimestampUtc = afterStop.AddSeconds(i * 2), Lat = lat, Lon = lon, SpeedKmh = 60, AltitudeM = 584, AccuracyM = 5 });
+        }
+
+        var metrics = TripAnalyticsService.AnalyzeTrack(pts, stopThresholdMinutes: 15);
+        Assert.True(metrics.DistanceKm > 0.4);
+        Assert.True(metrics.MaxSpeedKmh >= 54);
+        Assert.Equal(55, metrics.CruisingSpeedKmh);
+        Assert.Single(metrics.Stops);
+        Assert.True(metrics.Stops[0].DurationMinutes >= 15);
+        Assert.Contains(metrics.Events, e => e.Kind == TripEventKind.HardBrake);
+        Assert.True(metrics.ElevationGainM >= 15);
+        Assert.InRange(metrics.FluidityScore, 0, 100);
+        Assert.Equal(5, metrics.SpeedBands.Count);
+        Assert.InRange(metrics.SpeedBands.Sum(b => b.SharePct), 99.5, 100.5);
+    }
+
+    [Fact]
+    public void GpxExportAndImport_HidesPrivacyZonesAndRoundTrips()
+    {
+        var t0 = new DateTime(2026, 12, 21, 9, 0, 0, DateTimeKind.Utc);
+        var home = new PrivacyZone { Name = "Home", Lat = 18.5204, Lon = 73.8567, RadiusMeters = 250 };
+        var pts = new List<TripPoint>
+        {
+            new() { TimestampUtc = t0, Lat = 18.5204, Lon = 73.8567, AltitudeM = 560 }, // inside home
+            new() { TimestampUtc = t0.AddSeconds(60), Lat = 18.5260, Lon = 73.8567, AltitudeM = 568 }, // outside (~620m north)
+            new() { TimestampUtc = t0.AddSeconds(120), Lat = 18.5310, Lon = 73.8567, AltitudeM = 572 } // outside (~1.18km north)
+        };
+        var trip = new TripEntry { Title = "Morning Run", StartedAtUtc = t0, VehicleId = "v1" };
+
+        var gpx = GpxService.ExportGpx(trip, pts, [home]);
+        Assert.DoesNotContain("18.5204", gpx);
+        Assert.Contains("18.526", gpx);
+        Assert.Contains("18.531", gpx);
+
+        var (imported, importedPts) = GpxService.ImportGpx(gpx, "v1");
+        Assert.Equal("Morning Run", imported.Title);
+        Assert.Equal("GPX", imported.Source);
+        Assert.Equal(2, importedPts.Count);
+        Assert.True(imported.DistanceKm > 0.4);
+    }
+
+    [Fact]
+    public void SearchTrips_SupportsDistanceDatesAndTypoTolerance()
+    {
+        var now = new DateTime(2026, 12, 26, 12, 0, 0);
+        var trips = new List<TripEntry>
+        {
+            new() { Title = "Office Commute", StartPlace = "Baner", EndPlace = "Hinjewadi", Tags = "Commute", DistanceKm = 14, StartedAtUtc = now.AddDays(-1).ToUniversalTime() },
+            new() { Title = "Mumbai Highway", StartPlace = "Pune", EndPlace = "Mumbai", Tags = "Road Trip", DistanceKm = 148, StartedAtUtc = new DateTime(2026, 10, 12, 7, 0, 0).ToUniversalTime() },
+            new() { Title = "Quick Errand", StartPlace = "Home", EndPlace = "Market", DistanceKm = 4, StartedAtUtc = now.AddDays(-4).ToUniversalTime() }
+        };
+
+        Assert.Single(TripAnalyticsService.SearchTrips(trips, "over 50 km", now));
+        Assert.Equal("Mumbai Highway", TripAnalyticsService.SearchTrips(trips, "12 oct", now)[0].Title);
+        Assert.Equal("Office Commute", TripAnalyticsService.SearchTrips(trips, "yesterday", now)[0].Title);
+        Assert.Equal("Office Commute", TripAnalyticsService.SearchTrips(trips, "offce", now)[0].Title);
+        Assert.Equal(2, TripAnalyticsService.SearchTrips(trips, "last week", now).Count);
+    }
+
+    [Fact]
+    public void InsightsAndMaps_ExcludePassengerAndGenerateValidHtml()
+    {
+        var t0 = new DateTime(2026, 12, 10, 8, 0, 0, DateTimeKind.Utc);
+        var trips = new List<TripEntry>
+        {
+            new() { Title = "Drive A", DistanceKm = 40, MovingSeconds = 3600, IdleSeconds = 300, CruisingSpeedKmh = 60, MaxSpeedKmh = 85, FluidityScore = 88, StartedAtUtc = t0 },
+            new() { Title = "Cab Ride", DistanceKm = 30, MovingSeconds = 2400, IsPassenger = true, StartedAtUtc = t0.AddDays(1) }
+        };
+
+        var excl = TripAnalyticsService.ComputePeriodInsights(trips, t0.AddDays(-1), t0.AddDays(5), includePassenger: false);
+        Assert.Equal(1, excl.TripCount);
+        Assert.Equal(40, excl.TotalDistanceKm);
+
+        var incl = TripAnalyticsService.ComputePeriodInsights(trips, t0.AddDays(-1), t0.AddDays(5), includePassenger: true);
+        Assert.Equal(2, incl.TripCount);
+        Assert.Equal(70, incl.TotalDistanceKm);
+
+        var samplePts = new List<TripPoint>
+        {
+            new() { TimestampUtc = t0, Lat = 18.52, Lon = 73.85, SpeedKmh = 30 },
+            new() { TimestampUtc = t0.AddSeconds(10), Lat = 18.521, Lon = 73.851, SpeedKmh = 55 }
+        };
+        Assert.Contains("leaflet", TripAnalyticsService.BuildTripMapHtml(samplePts, [], [], isDark: true));
+        Assert.Contains("leaflet", TripAnalyticsService.BuildAllRoadsMapHtml([samplePts], isDark: false));
+        Assert.Contains("setLiveTrack", TripAnalyticsService.BuildLiveMapHtml(isDark: true));
+        Assert.StartsWith("https://www.google.com/maps/", TripAnalyticsService.BuildGoogleMapsUrl(18.52, 73.85));
+    }
+
+    [Fact]
+    public void Backup_RoundTripsTripTracksPrivacyZonesAndParkedLocations()
+    {
+        var backup = new CarPulseBackup
+        {
+            SchemaVersion = 3,
+            Vehicles = [new Vehicle { Name = "Brezza", AutoRecordOnBluetooth = true, BluetoothDeviceAddress = "AA:BB:CC:DD:EE:FF", BluetoothDeviceName = "Car BT" }],
+            PrivacyZones = [new PrivacyZone { Name = "Home", Lat = 18.5, Lon = 73.8, RadiusMeters = 250 }],
+            ParkedLocations = [new ParkedLocation { VehicleId = "v1", Lat = 18.52, Lon = 73.85, PlaceLabel = "Office" }],
+            TripTracks = [new TripTrackBackup { TripId = "t1", Points = [new TripPoint { Lat = 18.5, Lon = 73.8, TimestampUtc = DateTime.UtcNow }] }]
+        };
+        var round = BackupService.Deserialize(BackupService.Serialize(backup));
+        Assert.True(round.Vehicles[0].AutoRecordOnBluetooth);
+        Assert.Equal("Car BT", round.Vehicles[0].BluetoothDeviceName);
+        Assert.Single(round.PrivacyZones);
+        Assert.Single(round.ParkedLocations);
+        Assert.Single(round.TripTracks);
+    }
+}

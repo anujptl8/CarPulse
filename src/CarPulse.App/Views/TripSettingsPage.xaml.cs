@@ -1,0 +1,128 @@
+using CarPulse.App.Services;
+using CarPulse.Core.Models;
+using Microsoft.Maui.Controls.Shapes;
+
+namespace CarPulse.App.Views;
+
+public partial class TripSettingsPage : ContentPage
+{
+    private readonly AppStateService _state;
+    private bool _loading;
+
+    public TripSettingsPage(AppStateService state)
+    {
+        InitializeComponent();
+        _state = state;
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        _loading = true;
+        var s = _state.Settings;
+        StandstillEntry.Text = Math.Clamp(s.TripStandstillMinutes, 2, 120).ToString();
+        LookupPlacesSwitch.IsToggled = s.TripLookupPlaceNames;
+        HidePrivacySwitch.IsToggled = s.TripHidePrivacyZonesInApp;
+        _loading = false;
+        await LoadZonesAsync();
+    }
+
+    private async Task LoadZonesAsync()
+    {
+        ZonesStack.Children.Clear();
+        var zones = await _state.Database.GetPrivacyZonesAsync();
+        if (zones.Count == 0)
+        {
+            ZonesStack.Children.Add(new Label { Text = "No privacy zones yet. Stand at Home or Work and tap '+ Add Current'.", Style = (Style)Application.Current!.Resources["MutedLabel"], FontSize = 12 });
+            return;
+        }
+
+        var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        var rowBg = isDark ? Color.FromArgb("#172338") : Color.FromArgb("#F1F5F9");
+        foreach (var z in zones)
+        {
+            var g = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)], ColumnSpacing = 8 };
+            var info = new VerticalStackLayout { Spacing = 1, VerticalOptions = LayoutOptions.Center };
+            info.Add(new Label { Text = z.Name, FontFamily = "OpenSansSemibold", FontSize = 13 });
+            info.Add(new Label { Text = $"{z.Lat:0.####}, {z.Lon:0.####} · {z.RadiusMeters:0} m radius", FontSize = 11, Style = (Style)Application.Current!.Resources["MutedLabel"] });
+            g.Add(info, 0, 0);
+            var del = new Button { Text = "Remove", FontSize = 11, Padding = new Thickness(10, 4), MinimumHeightRequest = 32, Style = (Style)Application.Current!.Resources["DangerButton"] };
+            var zid = z.Id;
+            del.Clicked += async (_, _) =>
+            {
+                await _state.Database.DeletePrivacyZoneAsync(zid);
+                await LoadZonesAsync();
+            };
+            g.Add(del, 1, 0);
+            ZonesStack.Children.Add(new Border
+            {
+                BackgroundColor = rowBg,
+                StrokeThickness = 0,
+                StrokeShape = new RoundRectangle { CornerRadius = 10 },
+                Padding = new Thickness(10, 8),
+                Content = g
+            });
+        }
+    }
+
+    private void OnPrefsChanged(object? sender, ToggledEventArgs e)
+    {
+        if (_loading) return;
+        var s = _state.Settings;
+        s.TripLookupPlaceNames = LookupPlacesSwitch.IsToggled;
+        s.TripHidePrivacyZonesInApp = HidePrivacySwitch.IsToggled;
+        _state.SaveSettings(s, scheduleNotifications: false, triggerSync: false, triggerAutoBackup: false);
+    }
+
+    private async void OnSaveSettingsClicked(object? sender, EventArgs e)
+    {
+        var s = _state.Settings;
+        if (int.TryParse(StandstillEntry.Text?.Trim(), out var mins))
+            s.TripStandstillMinutes = Math.Clamp(mins, 2, 120);
+        s.TripLookupPlaceNames = LookupPlacesSwitch.IsToggled;
+        s.TripHidePrivacyZonesInApp = HidePrivacySwitch.IsToggled;
+        _state.SaveSettings(s, scheduleNotifications: false, triggerSync: false, triggerAutoBackup: false);
+        await DisplayAlertAsync("Saved", "Trip settings saved.", "OK");
+    }
+
+    private async void OnAddZoneHereClicked(object? sender, EventArgs e)
+    {
+        var status = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
+        if (status != PermissionStatus.Granted)
+        {
+            await DisplayAlertAsync("Location Needed", "Allow location access to add your current spot as a privacy zone.", "OK");
+            return;
+        }
+        var loc = await Geolocation.Default.GetLocationAsync(new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(10)));
+        if (loc == null)
+        {
+            await DisplayAlertAsync("GPS Unavailable", "Could not read your current location. Try outdoors and tap again.", "OK");
+            return;
+        }
+        var name = await DisplayPromptAsync("Privacy Zone", "Name this place (e.g. Home, Work):", "Save", "Cancel", initialValue: "Home", maxLength: 40);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var radStr = await DisplayPromptAsync("Radius (meters)", "Route points inside this radius are hidden on export:", "Save", "Cancel", initialValue: "300", keyboard: Keyboard.Numeric);
+        var rad = double.TryParse(radStr, out var r) ? Math.Clamp(r, 50, 2000) : 300;
+        await _state.Database.SavePrivacyZoneAsync(new PrivacyZone { Name = name.Trim(), Lat = loc.Latitude, Lon = loc.Longitude, RadiusMeters = rad });
+        await LoadZonesAsync();
+    }
+
+    private async void OnGrantLocationClicked(object? sender, EventArgs e)
+    {
+        var fg = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
+        if (fg == PermissionStatus.Granted)
+        {
+            var bg = await Permissions.RequestAsync<Permissions.LocationAlways>();
+            await DisplayAlertAsync("Location", bg == PermissionStatus.Granted ? "Background location granted." : "Foreground location granted. For auto-record while closed, pick 'Allow all the time' in Android App Info → Permissions → Location.", "OK");
+        }
+    }
+
+    private async void OnGrantBluetoothClicked(object? sender, EventArgs e)
+    {
+        var ok = await Permissions.RequestAsync<Permissions.Bluetooth>();
+        await DisplayAlertAsync("Bluetooth", ok == PermissionStatus.Granted ? "Bluetooth permission granted." : "Bluetooth permission denied. Auto-record on connect requires it.", "OK");
+    }
+
+    private async void OnOpenGarageClicked(object? sender, EventArgs e) =>
+        await Shell.Current.GoToAsync(nameof(VehiclesPage));
+}

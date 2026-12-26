@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.TripSettingsPage"
+             Title="Trip Settings">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="14,10,14,32" Spacing="12">
+
+            <!-- Recording & Auto-Start -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Recording &amp; Permissions" Style="{StaticResource SectionTitle}" />
+                    <Label Text="For automatic Bluetooth trip recording while the app is closed, grant Location ('Allow all the time'), Bluetooth, and Notifications."
+                           Style="{StaticResource MutedLabel}" FontSize="12" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Grant Location" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnGrantLocationClicked" />
+                        <Button Grid.Column="1" Text="Grant Bluetooth" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnGrantBluetoothClicked" />
+                    </Grid>
+                    <Button Text="Configure Vehicle Bluetooth in My Garage" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnOpenGarageClicked" />
+                    <Grid ColumnDefinitions="*,90" ColumnSpacing="8">
+                        <Label Text="Default standstill auto-stop (min)" VerticalOptions="Center" FontSize="13" />
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}">
+                            <Entry x:Name="StandstillEntry" Keyboard="Numeric" Text="15" />
+                        </Border>
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Privacy -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Privacy &amp; Place Names" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Look up place names (OpenStreetMap, skips private zones)" VerticalOptions="Center" FontSize="12.5" />
+                        <Switch x:Name="LookupPlacesSwitch" Grid.Column="1" Toggled="OnPrefsChanged" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Hide private zones on in-app trip maps" VerticalOptions="Center" FontSize="12.5" />
+                        <Switch x:Name="HidePrivacySwitch" Grid.Column="1" Toggled="OnPrefsChanged" />
+                    </Grid>
+                    <Label Text="Private zones are always trimmed from exported GPX files." Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Privacy Zones Manager -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Privacy Zones" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="+ Add Current" FontSize="11.5" Padding="10,5" MinimumHeightRequest="34" Style="{StaticResource SecondaryButton}" Clicked="OnAddZoneHereClicked" />
+                    </Grid>
+                    <VerticalStackLayout x:Name="ZonesStack" Spacing="6" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Button Text="Save Trip Settings" Clicked="OnSaveSettingsClicked" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

@@ -35,6 +35,9 @@ public sealed class CarPulseDatabase
             await conn.CreateTableAsync<TyreLogRow>();
             await conn.CreateTableAsync<PlannerTaskRow>();
             await conn.CreateTableAsync<ChecklistRow>();
+            await conn.CreateTableAsync<TripTrackRow>();
+            await conn.CreateTableAsync<PrivacyZoneRow>();
+            await conn.CreateTableAsync<ParkedLocationRow>();
 
             // Seed default categories once, and ensure newly added built-in categories exist for upgraded installs.
             var existingCatIds = (await conn.Table<ExpenseCategoryRow>().ToListAsync())
@@ -105,6 +108,8 @@ public sealed class CarPulseDatabase
         await conn.ExecuteAsync("DELETE FROM expense_entries WHERE VehicleId = ?", vehicleId);
         await conn.ExecuteAsync("DELETE FROM reminders WHERE VehicleId = ?", vehicleId);
         await conn.ExecuteAsync("DELETE FROM trips WHERE VehicleId = ?", vehicleId);
+        await conn.ExecuteAsync("DELETE FROM trip_tracks WHERE VehicleId = ?", vehicleId);
+        await conn.ExecuteAsync("DELETE FROM parked_locations WHERE VehicleId = ?", vehicleId);
         await conn.ExecuteAsync("DELETE FROM documents WHERE VehicleId = ?", vehicleId);
         await conn.ExecuteAsync("DELETE FROM vehicle_specs WHERE VehicleId = ?", vehicleId);
         await conn.ExecuteAsync("DELETE FROM tyre_logs WHERE VehicleId = ?", vehicleId);
@@ -326,6 +331,86 @@ public sealed class CarPulseDatabase
     {
         var conn = await GetConnectionAsync();
         await conn.DeleteAsync<TripEntryRow>(id);
+        await conn.DeleteAsync<TripTrackRow>(id);
+    }
+
+    public async Task<List<TripEntry>> GetAllTripsAsync()
+    {
+        var conn = await GetConnectionAsync();
+        var rows = await conn.Table<TripEntryRow>().OrderByDescending(t => t.StartedAtUtc).ToListAsync();
+        return rows.Select(r => r.ToDomain()).ToList();
+    }
+
+    public async Task<List<TripPoint>> GetTripTrackAsync(string tripId)
+    {
+        var conn = await GetConnectionAsync();
+        var row = await conn.FindAsync<TripTrackRow>(tripId);
+        if (row == null || string.IsNullOrWhiteSpace(row.PointsJson)) return [];
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<TripPoint>>(row.PointsJson) ?? [];
+        }
+        catch { return []; }
+    }
+
+    public async Task SaveTripTrackAsync(string tripId, string vehicleId, IReadOnlyList<TripPoint> points)
+    {
+        var conn = await GetConnectionAsync();
+        var json = System.Text.Json.JsonSerializer.Serialize(points);
+        await conn.InsertOrReplaceAsync(new TripTrackRow
+        {
+            TripId = tripId,
+            VehicleId = vehicleId,
+            PointsJson = json
+        });
+    }
+
+    public async Task<List<TripTrackRow>> GetTripTracksForVehicleAsync(string? vehicleId)
+    {
+        var conn = await GetConnectionAsync();
+        if (string.IsNullOrWhiteSpace(vehicleId))
+            return await conn.Table<TripTrackRow>().ToListAsync();
+        return await conn.Table<TripTrackRow>().Where(t => t.VehicleId == vehicleId).ToListAsync();
+    }
+
+    // Privacy Zones
+    public async Task<List<PrivacyZone>> GetPrivacyZonesAsync()
+    {
+        var conn = await GetConnectionAsync();
+        return (await conn.Table<PrivacyZoneRow>().ToListAsync()).Select(r => r.ToDomain()).ToList();
+    }
+
+    public async Task SavePrivacyZoneAsync(PrivacyZone zone)
+    {
+        var conn = await GetConnectionAsync();
+        await conn.InsertOrReplaceAsync(PrivacyZoneRow.FromDomain(zone));
+    }
+
+    public async Task DeletePrivacyZoneAsync(string id)
+    {
+        var conn = await GetConnectionAsync();
+        await conn.DeleteAsync<PrivacyZoneRow>(id);
+    }
+
+    // Parked Locations
+    public async Task<ParkedLocation?> GetParkedLocationAsync(string vehicleId)
+    {
+        var conn = await GetConnectionAsync();
+        var row = await conn.FindAsync<ParkedLocationRow>(vehicleId);
+        return row?.ToDomain();
+    }
+
+    public async Task<List<ParkedLocation>> GetAllParkedLocationsAsync()
+    {
+        var conn = await GetConnectionAsync();
+        return (await conn.Table<ParkedLocationRow>().OrderByDescending(p => p.ParkedAtUtc).ToListAsync())
+            .Select(r => r.ToDomain()).ToList();
+    }
+
+    public async Task SaveParkedLocationAsync(ParkedLocation loc)
+    {
+        var conn = await GetConnectionAsync();
+        await conn.InsertOrReplaceAsync(ParkedLocationRow.FromDomain(loc));
     }
 
     // Document Vault
@@ -486,7 +571,16 @@ public sealed class CarPulseDatabase
             Specs = (await conn.Table<VehicleSpecsRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
             TyreLogs = (await conn.Table<TyreLogRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
             PlannerTasks = (await conn.Table<PlannerTaskRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
-            Checklists = (await conn.Table<ChecklistRow>().ToListAsync()).Select(r => r.ToDomain()).ToList()
+            Checklists = (await conn.Table<ChecklistRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
+            PrivacyZones = (await conn.Table<PrivacyZoneRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
+            ParkedLocations = (await conn.Table<ParkedLocationRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
+            TripTracks = (await conn.Table<TripTrackRow>().ToListAsync()).Select(r =>
+            {
+                List<TripPoint> pts;
+                try { pts = System.Text.Json.JsonSerializer.Deserialize<List<TripPoint>>(r.PointsJson) ?? []; }
+                catch { pts = []; }
+                return new TripTrackBackup { TripId = r.TripId, Points = pts };
+            }).ToList()
         };
     }
 
@@ -502,6 +596,9 @@ public sealed class CarPulseDatabase
             syncConn.DeleteAll<ExpenseEntryRow>();
             syncConn.DeleteAll<ReminderRow>();
             syncConn.DeleteAll<TripEntryRow>();
+            syncConn.DeleteAll<TripTrackRow>();
+            syncConn.DeleteAll<PrivacyZoneRow>();
+            syncConn.DeleteAll<ParkedLocationRow>();
             syncConn.DeleteAll<VehicleDocumentRow>();
             syncConn.DeleteAll<VehicleSpecsRow>();
             syncConn.DeleteAll<TyreLogRow>();
@@ -517,6 +614,20 @@ public sealed class CarPulseDatabase
             syncConn.InsertAll(backup.Reminders.Select(ReminderRow.FromDomain));
             if (backup.Trips.Count > 0)
                 syncConn.InsertAll(backup.Trips.Select(TripEntryRow.FromDomain));
+            var tripVehicleMap = backup.Trips.ToDictionary(t => t.Id, t => t.VehicleId, StringComparer.OrdinalIgnoreCase);
+            if (backup.TripTracks.Count > 0)
+            {
+                syncConn.InsertAll(backup.TripTracks.Select(tr => new TripTrackRow
+                {
+                    TripId = tr.TripId,
+                    VehicleId = tripVehicleMap.GetValueOrDefault(tr.TripId, string.Empty),
+                    PointsJson = System.Text.Json.JsonSerializer.Serialize(tr.Points ?? [])
+                }));
+            }
+            if (backup.PrivacyZones.Count > 0)
+                syncConn.InsertAll(backup.PrivacyZones.Select(PrivacyZoneRow.FromDomain));
+            if (backup.ParkedLocations.Count > 0)
+                syncConn.InsertAll(backup.ParkedLocations.Select(ParkedLocationRow.FromDomain));
             if (backup.Documents.Count > 0)
                 syncConn.InsertAll(backup.Documents.Select(VehicleDocumentRow.FromDomain));
             if (backup.Specs.Count > 0)

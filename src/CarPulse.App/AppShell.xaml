@@ -31,12 +31,20 @@
         <Tab x:Name="FuelTab" Title="Fuel" Route="tab_fuel" Icon="nav_fuel.png">
             <ShellContent Title="Fuel Log" Route="fuel" ContentTemplate="{DataTemplate views:FuelLogPage}" />
         </Tab>
-        <Tab x:Name="ServiceTab" Title="Service" Route="tab_service" Icon="nav_service.png">
-            <ShellContent Title="Service &amp; Parts" Route="service" ContentTemplate="{DataTemplate views:ServiceLogPage}" />
+        <Tab x:Name="TripsTab" Title="Trips" Route="tab_trips" Icon="nav_trips.png">
+            <ShellContent Title="Trips" Route="trips" ContentTemplate="{DataTemplate views:TripsPage}" />
         </Tab>
         <Tab x:Name="CalcTab" Title="Calc" Route="tab_calc" Icon="nav_calc.png">
             <ShellContent Title="Trip Calculator" Route="calculator" ContentTemplate="{DataTemplate views:CalculatorPage}" />
         </Tab>
+    </FlyoutItem>
+
+    <FlyoutItem Title="Service &amp; Parts" Icon="nav_service.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Service &amp; Parts" Route="service_drawer" ContentTemplate="{DataTemplate views:ServiceLogPage}" />
+    </FlyoutItem>
+
+    <FlyoutItem Title="Trip Insights" Icon="nav_trip_insights.png" FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent Title="Trip Insights" Route="trip_insights_drawer" ContentTemplate="{DataTemplate views:TripInsightsPage}" />
     </FlyoutItem>
 
     <FlyoutItem Title="Reminders" Icon="nav_reminders.png" FlyoutDisplayOptions="AsSingleItem">

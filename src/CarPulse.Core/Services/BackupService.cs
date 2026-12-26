@@ -20,6 +20,9 @@ public sealed class CarPulseBackup
     public List<TyreLog> TyreLogs { get; set; } = [];
     public List<PlannerTask> PlannerTasks { get; set; } = [];
     public List<Checklist> Checklists { get; set; } = [];
+    public List<PrivacyZone> PrivacyZones { get; set; } = [];
+    public List<ParkedLocation> ParkedLocations { get; set; } = [];
+    public List<TripTrackBackup> TripTracks { get; set; } = [];
 }
 
 public static class BackupService
@@ -53,6 +56,9 @@ public static class BackupService
         backup.TyreLogs ??= [];
         backup.PlannerTasks ??= [];
         backup.Checklists ??= [];
+        backup.PrivacyZones ??= [];
+        backup.ParkedLocations ??= [];
+        backup.TripTracks ??= [];
         return backup;
     }
 }

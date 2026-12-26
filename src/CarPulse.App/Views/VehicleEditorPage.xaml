@@ -198,6 +198,29 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- Bluetooth Auto-Record -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Trip Auto-Record (Bluetooth)" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Auto-record when connected" VerticalOptions="Center" FontSize="13" />
+                        <Switch x:Name="AutoRecordBtSwitch" Grid.Column="1" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="BtDeviceNameEntry" Placeholder="No Bluetooth device selected" IsReadOnly="True" />
+                        </Border>
+                        <Button Grid.Column="1" Text="Pick" Style="{StaticResource SecondaryButton}" FontSize="12" Padding="12,6" MinimumHeightRequest="42" Clicked="OnPickBluetoothClicked" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,90" ColumnSpacing="8">
+                        <Label Text="Stop after standstill (minutes)" VerticalOptions="Center" FontSize="12.5" Style="{StaticResource MutedLabel}" />
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}">
+                            <Entry x:Name="AutoStopMinEntry" Keyboard="Numeric" Text="15" />
+                        </Border>
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
             <!-- Notes -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="4">

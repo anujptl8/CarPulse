@@ -24,6 +24,10 @@ public sealed class Vehicle
     public DateTime? RegistrationExpiryUtc { get; set; }
     public DateTime? EmissionExpiryUtc { get; set; }
     public string PhotoPath { get; set; } = string.Empty;
+    public string BluetoothDeviceAddress { get; set; } = string.Empty;
+    public string BluetoothDeviceName { get; set; } = string.Empty;
+    public bool AutoRecordOnBluetooth { get; set; }
+    public int AutoStopStandstillMinutes { get; set; } = 15;
     public string Notes { get; set; } = string.Empty;
     public bool IsArchived { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;

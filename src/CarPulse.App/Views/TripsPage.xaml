@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.TripsPage"
+             Title="Trips">
+
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="14,10,14,96" Spacing="12">
+
+                <!-- Quick Action Row -->
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <Button Text="Insights" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="38" Clicked="OnInsightsClicked" />
+                    <Button Grid.Column="1" Text="Import GPX" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="38" Clicked="OnImportGpxClicked" />
+                    <Button Grid.Column="2" Text="Settings" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="38" Clicked="OnTripSettingsClicked" />
+                </Grid>
+
+                <!-- Live Drive Card -->
+                <Border x:Name="LiveCard" Style="{StaticResource Card}" Stroke="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                                <Label x:Name="LiveStatusLabel" Text="Ready to Record" Style="{StaticResource SectionTitle}" />
+                                <Label x:Name="LiveSubLabel" Text="Auto-starts on Bluetooth if enabled in My Garage" Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                            </VerticalStackLayout>
+                            <Button x:Name="RecordToggleBtn" Grid.Column="1" Text="Start Drive" FontSize="12.5" Padding="14,8" MinimumHeightRequest="40" Clicked="OnRecordToggleClicked" />
+                        </Grid>
+
+                        <Grid x:Name="LiveStatsGrid" ColumnDefinitions="*,*,*" ColumnSpacing="8" IsVisible="False">
+                            <VerticalStackLayout HorizontalOptions="Center">
+                                <Label x:Name="LiveSpeedLabel" Text="0" FontFamily="OpenSansSemibold" FontSize="22" HorizontalTextAlignment="Center" />
+                                <Label Text="km/h" Style="{StaticResource MutedLabel}" FontSize="10.5" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" HorizontalOptions="Center">
+                                <Label x:Name="LiveDistLabel" Text="0.00" FontFamily="OpenSansSemibold" FontSize="22" HorizontalTextAlignment="Center" />
+                                <Label x:Name="LiveDistUnitLabel" Text="km" Style="{StaticResource MutedLabel}" FontSize="10.5" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="2" HorizontalOptions="Center">
+                                <Label x:Name="LiveTimeLabel" Text="0s" FontFamily="OpenSansSemibold" FontSize="20" HorizontalTextAlignment="Center" />
+                                <Label x:Name="LiveGpsLabel" Text="GPS …" Style="{StaticResource MutedLabel}" FontSize="10.5" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <Border x:Name="LiveMapBox" IsVisible="False" HeightRequest="190" StrokeThickness="1" StrokeShape="RoundRectangle 12"
+                                Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}">
+                            <WebView x:Name="LiveMapWebView" HeightRequest="190" />
+                        </Border>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Parked Car Card -->
+                <Border x:Name="ParkedCard" Style="{StaticResource Card}" IsVisible="False">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                            <Label Text="PARKED CAR" FontSize="10.5" FontFamily="OpenSansSemibold" TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+                            <Label x:Name="ParkedTitleLabel" Text="" FontFamily="OpenSansSemibold" FontSize="14" />
+                            <Label x:Name="ParkedMetaLabel" Text="" Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="Maps" Style="{StaticResource SecondaryButton}" FontSize="12" Padding="12,6" MinimumHeightRequest="36" VerticalOptions="Center" Clicked="OnOpenParkedMapsClicked" />
+                    </Grid>
+                </Border>
+
+                <!-- Search + Filter -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Border Style="{StaticResource InputBox}">
+                        <Entry x:Name="SearchEntry" Placeholder="Search place, tag, 'last week', 'over 50 km'..." ReturnType="Search" TextChanged="OnSearchChanged" />
+                    </Border>
+                    <Button x:Name="ScopeBtn" Grid.Column="1" Text="Active" Style="{StaticResource SecondaryButton}" FontSize="12" Padding="12,6" MinimumHeightRequest="42" Clicked="OnToggleScopeClicked" />
+                </Grid>
+
+                <!-- Summary count -->
+                <Label x:Name="TripCountLabel" Text="" Style="{StaticResource MutedLabel}" FontSize="11.5" Margin="2,0,0,0" />
+
+                <!-- Trips List -->
+                <VerticalStackLayout x:Name="TripsListStack" Spacing="10" />
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Button Style="{StaticResource FabButton}" Clicked="OnAddManualTripClicked" />
+    </Grid>
+
+</ContentPage>

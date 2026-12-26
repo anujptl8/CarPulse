@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.8.0
+
+- **New Trips tab:** Added a Trips tab in the bottom bar and moved Service & Parts into the side menu.
+- **Automatic & manual drive recording:** Record drives with live speed, distance, time, GPS accuracy, and a live map—even with the app closed. Pair your vehicle's Bluetooth in My Garage → Edit to start and stop recording automatically.
+- **Trip details & speed-colored maps:** View each drive on an interactive map colored by speed, with a stops timeline, hard braking/acceleration markers, fluidity score, speed bands, and linked speed and elevation charts.
+- **Parked car & smart search:** Quickly see where you last parked (with a button to open it in Google Maps) and search trips by place, tag, note, date (like "yesterday" or "12 oct"), or distance (like "over 50 km").
+- **Trip Insights, privacy zones & GPX:** Added Trip Insights in the side menu with an All Roads Driven map, driving calendar, and speed/idle breakdown. Add Home/Work privacy zones so exported GPX files hide those areas, and import/export GPX trips anytime.
+
 ## v3.7.5
 
 - **Renamed Vehicles to My Garage:** Updated the side menu, page title, Home switcher, and helper prompts to say "My Garage".

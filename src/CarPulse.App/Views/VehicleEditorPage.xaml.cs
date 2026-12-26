@@ -20,6 +20,8 @@ public partial class VehicleEditorPage : ContentPage
     private string _selectedColor = "#0D9488";
     private string _photoPath = string.Empty;
     private string _originalPhotoPath = string.Empty;
+    private string _btAddress = string.Empty;
+    private string _btName = string.Empty;
     private readonly List<string> _newPickedFiles = [];
     private bool _loaded;
     private bool _isSaving;
@@ -89,6 +91,11 @@ public partial class VehicleEditorPage : ContentPage
                 Capacity2Entry.Text = UnitConverter.FromLiters(_editing.SecondaryTankCapacityLiters.Value, settings.VolumeUnit).ToString("0.#", CultureInfo.InvariantCulture);
             _photoPath = _editing.PhotoPath;
             _originalPhotoPath = _editing.PhotoPath;
+            _btAddress = _editing.BluetoothDeviceAddress;
+            _btName = _editing.BluetoothDeviceName;
+            AutoRecordBtSwitch.IsToggled = _editing.AutoRecordOnBluetooth;
+            BtDeviceNameEntry.Text = _btName;
+            AutoStopMinEntry.Text = (_editing.AutoStopStandstillMinutes > 0 ? _editing.AutoStopStandstillMinutes : 15).ToString();
             UpdatePhotoPreview();
             NotesEditor.Text = _editing.Notes;
 
@@ -625,6 +632,43 @@ public partial class VehicleEditorPage : ContentPage
         UpdatePhotoPreview();
     }
 
+    private async void OnPickBluetoothClicked(object? sender, EventArgs e)
+    {
+        var perm = await Permissions.RequestAsync<Permissions.Bluetooth>();
+        if (perm != PermissionStatus.Granted)
+        {
+            await DisplayAlertAsync("Bluetooth Permission", "Allow Nearby Devices / Bluetooth permission to pick your vehicle's audio or headset.", "OK");
+            return;
+        }
+#if ANDROID
+        var devices = Platforms.Android.BluetoothDeviceHelper.GetPairedDevices(Platform.AppContext);
+        if (devices.Count == 0)
+        {
+            await DisplayAlertAsync("No Paired Devices", "Pair your car stereo or helmet headset in Android Bluetooth Settings first.", "OK");
+            return;
+        }
+        var labels = devices.Select(d => $"{d.Name} ({d.Address})").Append("Clear Device").ToArray();
+        var picked = await DisplayActionSheetAsync("Choose Vehicle Bluetooth", "Cancel", null, labels);
+        if (string.IsNullOrWhiteSpace(picked) || picked == "Cancel") return;
+        if (picked == "Clear Device")
+        {
+            _btAddress = string.Empty;
+            _btName = string.Empty;
+            BtDeviceNameEntry.Text = string.Empty;
+            AutoRecordBtSwitch.IsToggled = false;
+            return;
+        }
+        var idx = Array.IndexOf(labels, picked);
+        if (idx >= 0 && idx < devices.Count)
+        {
+            _btAddress = devices[idx].Address;
+            _btName = devices[idx].Name;
+            BtDeviceNameEntry.Text = _btName;
+            AutoRecordBtSwitch.IsToggled = true;
+        }
+#endif
+    }
+
     private void UpdatePhotoPreview()
     {
         var has = !string.IsNullOrWhiteSpace(_photoPath) && File.Exists(_photoPath);
@@ -691,6 +735,10 @@ public partial class VehicleEditorPage : ContentPage
             v.SecondaryFuelType = v.IsBiFuel ? (FuelType)Math.Max(0, Fuel2Picker.SelectedIndex) : null;
             v.SecondaryTankCapacityLiters = cap2Raw.HasValue ? UnitConverter.ToLiters(cap2Raw.Value, settings.VolumeUnit) : null;
             v.PhotoPath = _photoPath;
+            v.BluetoothDeviceAddress = _btAddress;
+            v.BluetoothDeviceName = _btName;
+            v.AutoRecordOnBluetooth = AutoRecordBtSwitch.IsToggled && !string.IsNullOrWhiteSpace(_btAddress);
+            v.AutoStopStandstillMinutes = int.TryParse(AutoStopMinEntry.Text?.Trim(), out var sm) ? Math.Clamp(sm, 2, 120) : 15;
             v.Notes = NotesEditor.Text?.Trim() ?? string.Empty;
 
             await _state.Database.SaveVehicleAsync(v);

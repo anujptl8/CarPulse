@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.TripDetailPage"
+             Title="Trip Details">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="14,10,14,32" Spacing="12">
+
+            <!-- Route Map -->
+            <Border x:Name="MapCard" Style="{StaticResource Card}" Padding="0">
+                <VerticalStackLayout>
+                    <WebView x:Name="RouteMapWebView" HeightRequest="260" Navigating="OnMapNavigating" />
+                    <Label x:Name="ScrubInfoLabel" Text="Tap map or charts to inspect a point" FontSize="11.5" Style="{StaticResource MutedLabel}" Padding="12,6" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Summary Metrics -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <VerticalStackLayout>
+                            <Label Text="Distance" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="DistLabel" Text="—" Style="{StaticResource KpiValue}" FontSize="17" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label Text="Total / Moving" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="TimeLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13.5" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2">
+                            <Label Text="Fluidity" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="FluidityLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="17" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <VerticalStackLayout>
+                            <Label Text="Avg / Cruise ≈" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="SpeedAvgLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13.5" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label Text="Top Speed" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="SpeedMaxLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13.5" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2">
+                            <Label Text="Brakes / Accels" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="EventsLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13.5" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Label x:Name="ElevIdleLabel" Text="" Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Linked Speed & Elevation Charts -->
+            <Border x:Name="ChartsCard" Style="{StaticResource Card}" IsVisible="False">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Speed Profile (tap/drag to link map)" Style="{StaticResource SectionTitle}" FontSize="13.5" />
+                    <GraphicsView x:Name="SpeedChartView" HeightRequest="130" StartInteraction="OnSpeedChartInteract" DragInteraction="OnSpeedChartInteract" />
+                    <Label Text="Elevation Profile" Style="{StaticResource SectionTitle}" FontSize="13.5" />
+                    <GraphicsView x:Name="ElevChartView" HeightRequest="110" StartInteraction="OnElevChartInteract" DragInteraction="OnElevChartInteract" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Speed Bands -->
+            <Border x:Name="BandsCard" Style="{StaticResource Card}" IsVisible="False">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Speed Bands" Style="{StaticResource SectionTitle}" FontSize="13.5" />
+                    <GraphicsView x:Name="BandsChartView" HeightRequest="150" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Stops Timeline -->
+            <Border x:Name="TimelineCard" Style="{StaticResource Card}" IsVisible="False">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Stops Timeline" Style="{StaticResource SectionTitle}" FontSize="13.5" />
+                    <VerticalStackLayout x:Name="StopsStack" Spacing="4" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Edit Details -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Trip Details" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource InputBox}">
+                        <Entry x:Name="TitleEntry" Placeholder="Trip title" />
+                    </Border>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}">
+                            <Picker x:Name="VehiclePicker" Title="Vehicle" />
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}">
+                            <Picker x:Name="CategoryPicker">
+                                <Picker.ItemsSource>
+                                    <x:Array Type="{x:Type x:String}">
+                                        <x:String>Personal</x:String>
+                                        <x:String>Commute</x:String>
+                                        <x:String>Errand</x:String>
+                                        <x:String>Road Trip</x:String>
+                                        <x:String>Work</x:String>
+                                        <x:String>Business</x:String>
+                                    </x:Array>
+                                </Picker.ItemsSource>
+                            </Picker>
+                        </Border>
+                    </Grid>
+                    <Border Style="{StaticResource InputBox}">
+                        <Entry x:Name="TagsEntry" Placeholder="Tags (comma-separated, e.g. Highway, Rain)" />
+                    </Border>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Passenger trip (exclude from Insights)" VerticalOptions="Center" FontSize="13" />
+                        <Switch x:Name="PassengerSwitch" Grid.Column="1" />
+                    </Grid>
+                    <Border Style="{StaticResource InputBox}">
+                        <Editor x:Name="NotesEditor" Placeholder="Notes..." />
+                    </Border>
+                    <Button Text="Save Changes" Clicked="OnSaveClicked" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Actions -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="Export GPX" Style="{StaticResource SecondaryButton}" Clicked="OnExportGpxClicked" />
+                <Button Grid.Column="1" Text="Open in Maps" Style="{StaticResource SecondaryButton}" Clicked="OnOpenMapsClicked" />
+            </Grid>
+            <Button Text="Delete Trip" Style="{StaticResource DangerButton}" Clicked="OnDeleteClicked" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>
