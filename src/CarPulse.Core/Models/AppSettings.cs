@@ -19,6 +19,7 @@ public sealed class AppSettings
     public bool NotificationsEnabled { get; set; }
     public bool AutoBackupEnabled { get; set; } = true;
     public string LastAutoBackupText { get; set; } = string.Empty;
+    public string LastCompleteBackupText { get; set; } = string.Empty;
     public bool TripLookupPlaceNames { get; set; } = true;
     public bool TripHidePrivacyZonesInApp { get; set; }
     public int TripStandstillMinutes { get; set; } = 15;

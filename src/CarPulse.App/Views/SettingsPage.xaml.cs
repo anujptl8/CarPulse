@@ -227,8 +227,11 @@ public partial class SettingsPage : ContentPage
             NotificationsSwitch.IsToggled = s.NotificationsEnabled;
             AutoBackupSwitch.IsToggled = s.AutoBackupEnabled;
             AutoBackupStatusLabel.Text = string.IsNullOrWhiteSpace(s.LastAutoBackupText)
-                ? "Saves rotating JSON backups in Documents/CarPulse/backups/."
-                : $"Last backup: {s.LastAutoBackupText}";
+                ? "Saves rotating JSON snapshots in Documents/CarPulse/backups/."
+                : $"Last auto-backup: {s.LastAutoBackupText}";
+            CompleteBackupStatusLabel.Text = string.IsNullOrWhiteSpace(s.LastCompleteBackupText)
+                ? "Complete backup (.zip): not created yet"
+                : $"Last complete (.zip): {s.LastCompleteBackupText}";
 
             var androidVer = global::Android.OS.Build.VERSION.Release ?? "16";
             var sdk = (int)global::Android.OS.Build.VERSION.SdkInt;
@@ -307,55 +310,37 @@ public partial class SettingsPage : ContentPage
             _ = _state.SyncWidgetAndRemindersAsync(forceNotification: true);
     }
 
-    private async void OnBackupNowClicked(object? sender, EventArgs e)
+    private async void OnCompleteBackupNowClicked(object? sender, EventArgs e)
     {
-        var loc = await _state.TriggerAutoBackupAsync();
-        if (!string.IsNullOrWhiteSpace(loc))
-        {
-            AutoBackupStatusLabel.Text = $"Last backup: {_state.Settings.LastAutoBackupText}";
-            await DisplayAlertAsync("Backup Saved", $"Saved offline backup to:\n{loc}", "OK");
-        }
-        else
-        {
-            await DisplayAlertAsync("Backup Failed", "Could not write backup file.", "OK");
-        }
-    }
-
-    private async void OnExportJsonClicked(object? sender, EventArgs e)
-    {
-        var backup = await _state.Database.ExportBackupAsync(_state.Settings);
-        await ShareTextFileAsync($"carpulse_backup_{DateTime.Now:yyyyMMdd_HHmm}.json", BackupService.Serialize(backup), "Car Pulse JSON Backup");
-    }
-
-    private async void OnRestoreJsonClicked(object? sender, EventArgs e)
-    {
+        var btn = sender as Button;
+        if (btn != null && !btn.IsEnabled) return;
+        var origText = btn?.Text;
+        if (btn != null) { btn.IsEnabled = false; btn.Text = "Creating backup…"; }
         try
         {
-            var picked = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Select Car Pulse JSON backup" });
-            if (picked == null) return;
-
-            var confirm = await DisplayAlertAsync("Restore Backup", "This replaces all current local vehicles, fuel logs, service logs, and reminders with the selected backup. Continue?", "Restore", "Cancel");
-            if (!confirm) return;
-
-            await using var stream = await picked.OpenReadAsync();
-            using var reader = new StreamReader(stream, Encoding.UTF8);
-            var backup = BackupService.Deserialize(await reader.ReadToEndAsync());
-            await _state.Database.RestoreBackupAsync(backup);
-            if (backup.Settings != null)
+            var created = await _state.CreateCompleteBackupAsync();
+            if (created == null)
             {
-                backup.Settings.LastAutoBackupText = _state.Settings.LastAutoBackupText;
-                _state.SaveSettings(backup.Settings, scheduleNotifications: true, triggerSync: false, triggerAutoBackup: false);
+                await DisplayAlertAsync("Backup Failed", "Could not create the complete backup file.", "OK");
+                return;
             }
-            await _state.EnsureActiveVehicleAsync();
-            LoadPrefs();
-            _state.NotifyDataChanged(dataMutated: false);
-            await DisplayAlertAsync("Restored", $"Imported {backup.Vehicles.Count} vehicle(s), {backup.FuelEntries.Count} fuel log(s), and {backup.ExpenseEntries.Count} record(s).", "OK");
+            CompleteBackupStatusLabel.Text = $"Last complete (.zip): {_state.Settings.LastCompleteBackupText}";
+            var share = await DisplayAlertAsync(
+                "Complete Backup Saved",
+                $"Saved {created.FileName} ({created.EmbeddedFiles} attached file(s) included).\n\nLocation: {created.DisplayLocation}",
+                "Share Copy",
+                "Done");
+            if (share)
+                await Share.Default.RequestAsync(new ShareFileRequest { Title = "Car Pulse Complete Backup", File = new ShareFile(created.LocalPath, created.MimeType) });
         }
-        catch (Exception ex)
+        finally
         {
-            await DisplayAlertAsync("Restore Failed", ex.Message, "OK");
+            if (btn != null) { btn.Text = origText ?? "Complete Backup Now (.zip)"; btn.IsEnabled = true; }
         }
     }
+
+    private async void OnOpenBackupCenterClicked(object? sender, EventArgs e) =>
+        await Shell.Current.GoToAsync(nameof(BackupRestorePage));
 
     private async void OnExportFuelCsvClicked(object? sender, EventArgs e)
     {

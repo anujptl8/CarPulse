@@ -55,7 +55,7 @@ public class CarPulseV3Tests
 
         var json = BackupService.Serialize(backup);
         var restored = BackupService.Deserialize(json);
-        Assert.Equal(3, restored.SchemaVersion);
+        Assert.Equal(CarPulseBackup.CurrentSchemaVersion, restored.SchemaVersion);
         Assert.Single(restored.Documents);
         Assert.Equal("5W-30", restored.Specs[0].EngineOilGrade);
         Assert.Equal(33, restored.TyreLogs[0].FrontLeftPsi);

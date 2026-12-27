@@ -21,6 +21,7 @@ public sealed class SettingsStore
     internal const string KeyNotifications = "cp_notifications_enabled";
     internal const string KeyAutoBackup = "cp_auto_backup";
     internal const string KeyLastAutoBackup = "cp_last_auto_backup";
+    internal const string KeyLastCompleteBackup = "cp_last_complete_backup";
     internal const string KeyUpdateLastCheckUtc = "cp_update_last_check_utc";
     internal const string KeyUpdatePopupPostponed = "cp_update_popup_postponed";
     internal const string KeyUpdatePostponedUntilUtc = "cp_update_postponed_until_utc";
@@ -56,6 +57,7 @@ public sealed class SettingsStore
         NotificationsEnabled = Preferences.Default.Get(KeyNotifications, false),
         AutoBackupEnabled = Preferences.Default.Get(KeyAutoBackup, true),
         LastAutoBackupText = Preferences.Default.Get(KeyLastAutoBackup, string.Empty),
+        LastCompleteBackupText = Preferences.Default.Get(KeyLastCompleteBackup, string.Empty),
         TripLookupPlaceNames = Preferences.Default.Get(KeyTripLookupPlaceNames, true),
         TripHidePrivacyZonesInApp = Preferences.Default.Get(KeyTripHidePrivacyInApp, false),
         TripStandstillMinutes = Preferences.Default.Get(KeyTripStandstillMin, 15),
@@ -84,6 +86,7 @@ public sealed class SettingsStore
         Preferences.Default.Set(KeyNotifications, s.NotificationsEnabled);
         Preferences.Default.Set(KeyAutoBackup, s.AutoBackupEnabled);
         Preferences.Default.Set(KeyLastAutoBackup, s.LastAutoBackupText ?? string.Empty);
+        Preferences.Default.Set(KeyLastCompleteBackup, s.LastCompleteBackupText ?? string.Empty);
         Preferences.Default.Set(KeyTripLookupPlaceNames, s.TripLookupPlaceNames);
         Preferences.Default.Set(KeyTripHidePrivacyInApp, s.TripHidePrivacyZonesInApp);
         Preferences.Default.Set(KeyTripStandstillMin, Math.Clamp(s.TripStandstillMinutes, 2, 120));
@@ -95,6 +98,9 @@ public sealed class SettingsStore
 
     public void SaveLastAutoBackup(string text) =>
         Preferences.Default.Set(KeyLastAutoBackup, text ?? string.Empty);
+
+    public void SaveLastCompleteBackup(string text) =>
+        Preferences.Default.Set(KeyLastCompleteBackup, text ?? string.Empty);
 
     public DateTime? LoadUpdateLastCheckUtc()
     {

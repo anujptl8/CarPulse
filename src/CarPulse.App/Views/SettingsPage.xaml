@@ -180,24 +180,21 @@
                 </Grid>
             </Border>
 
-            <!-- Backups (Full App Data) -->
-            <Label Text="Backups" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,4,0,-4" TextColor="#10B981" />
+            <!-- Backups -->
+            <Label Text="Backups &amp; restore" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,4,0,-4" TextColor="#10B981" />
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="10">
-                    <Label Text="Full snapshot of all vehicles, fuel and service logs, reminders, vault metadata, and settings." Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                    <Label Text="Back up everything (including photos &amp; documents) or back up Trips, Refuels, Service, and other data separately." Style="{StaticResource MutedLabel}" FontSize="11.5" />
                     <Grid ColumnDefinitions="*,Auto">
                         <VerticalStackLayout Spacing="2">
-                            <Label Text="Auto-backup" FontSize="13" FontFamily="OpenSansSemibold" />
-                            <Label x:Name="AutoBackupStatusLabel" Text="Saves rotating JSON backups in Documents/CarPulse/backups/." Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label Text="Auto-backup on changes" FontSize="13" FontFamily="OpenSansSemibold" />
+                            <Label x:Name="AutoBackupStatusLabel" Text="Saves rotating JSON snapshots in Documents/CarPulse/backups/." Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="CompleteBackupStatusLabel" Text="Complete backup (.zip): not created yet" Style="{StaticResource MutedLabel}" FontSize="11" />
                         </VerticalStackLayout>
                         <Switch x:Name="AutoBackupSwitch" Grid.Column="1" Toggled="OnPreferenceToggled" />
                     </Grid>
-                    <Button Text="Backup Now" Style="{StaticResource SecondaryButton}" Clicked="OnBackupNowClicked" />
-                    <BoxView HeightRequest="1" Color="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                        <Button Text="Export JSON" Style="{StaticResource SecondaryButton}" Clicked="OnExportJsonClicked" />
-                        <Button Grid.Column="1" Text="Restore JSON" Style="{StaticResource SecondaryButton}" Clicked="OnRestoreJsonClicked" />
-                    </Grid>
+                    <Button Text="Complete Backup Now (.zip)" Clicked="OnCompleteBackupNowClicked" />
+                    <Button Text="Backup &amp; Restore Center" Style="{StaticResource SecondaryButton}" Clicked="OnOpenBackupCenterClicked" />
                 </VerticalStackLayout>
             </Border>
 

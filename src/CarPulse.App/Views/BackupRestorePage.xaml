@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.BackupRestorePage"
+             Title="Backup &amp; Restore">
+
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="14,10,14,32" Spacing="12">
+
+                <!-- Complete App Backup Card -->
+                <Border StrokeShape="RoundRectangle 18" StrokeThickness="1" Padding="14"
+                        Stroke="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}"
+                        Background="{AppThemeBinding Light={StaticResource HeroGradientLight}, Dark={StaticResource HeroGradientDark}}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Complete App Backup" FontFamily="OpenSansSemibold" FontSize="17" TextColor="White" />
+                                <Label x:Name="SummaryLabel" Text="Calculating your data…" FontSize="12" TextColor="#E2E8F0" />
+                            </VerticalStackLayout>
+                            <Border Grid.Column="1" BackgroundColor="#33FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="8,4" VerticalOptions="Start">
+                                <Label Text=".ZIP + Checksum" FontSize="10.5" FontFamily="OpenSansSemibold" TextColor="White" />
+                            </Border>
+                        </Grid>
+
+                        <Label Text="Includes all vehicles, refuels, service records, trips, GPS routes, reminders, planner, checklists, tyre logs, saved places, settings, and attached photos/documents."
+                               FontSize="11.5" TextColor="#CBD5E1" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Border BackgroundColor="#22FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="9,6">
+                                <VerticalStackLayout Spacing="1">
+                                    <Label Text="Last complete (.zip)" FontSize="10" TextColor="#CBD5E1" />
+                                    <Label x:Name="LastCompleteLabel" Text="Not yet" FontSize="11.5" FontFamily="OpenSansSemibold" TextColor="White" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Column="1" BackgroundColor="#22FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="9,6">
+                                <VerticalStackLayout Spacing="1">
+                                    <Label Text="Last auto-backup" FontSize="10" TextColor="#CBD5E1" />
+                                    <Label x:Name="LastAutoLabel" Text="Not yet" FontSize="11.5" FontFamily="OpenSansSemibold" TextColor="White" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </Grid>
+
+                        <Button x:Name="CompleteBackupBtn" Text="Create Complete Backup (.zip)"
+                                BackgroundColor="White" TextColor="#0F172A"
+                                Clicked="OnCreateCompleteBackupClicked" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button x:Name="ImportFileBtn" Text="Import Backup File"
+                                    BackgroundColor="#33FFFFFF" BorderColor="#88FFFFFF" BorderWidth="1" TextColor="White"
+                                    FontSize="12.5" Clicked="OnImportFileClicked" />
+                            <Button Grid.Column="1" Text="Quick Auto Snapshot"
+                                    BackgroundColor="#22FFFFFF" BorderColor="#66FFFFFF" BorderWidth="1" TextColor="White"
+                                    FontSize="12.5" Clicked="OnQuickAutoSnapshotClicked" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Auto-Backup Toggle -->
+                <Border Style="{StaticResource Card}" Padding="14,10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Auto-backup on changes" FontSize="13.5" FontFamily="OpenSansSemibold" />
+                            <Label Text="Keeps the latest 10 quick snapshots in Documents/CarPulse/backups/." Style="{StaticResource MutedLabel}" FontSize="11" />
+                        </VerticalStackLayout>
+                        <Switch x:Name="AutoBackupSwitch" Grid.Column="1" Toggled="OnAutoBackupToggled" />
+                    </Grid>
+                </Border>
+
+                <!-- Backup Data Separately -->
+                <Label Text="Backup separate data" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,2,0,-4"
+                       TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Save just one type of data (for example, only Trips or only Refuels). Categories with attached photos or PDFs save as a .zip automatically."
+                               Style="{StaticResource MutedLabel}" FontSize="11.5" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button x:Name="ScopeAllBtn" Text="All Vehicles" FontSize="12.5" MinimumHeightRequest="38" Padding="10,6" Clicked="OnScopeAllClicked" />
+                            <Button x:Name="ScopeActiveBtn" Grid.Column="1" Text="Active Vehicle" FontSize="12.5" MinimumHeightRequest="38" Padding="10,6" Clicked="OnScopeActiveClicked" />
+                        </Grid>
+
+                        <VerticalStackLayout x:Name="SectionsStack" Spacing="8" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Saved Local Backups -->
+                <Grid ColumnDefinitions="*,Auto" Margin="4,2,0,-4">
+                    <Label Text="Saved backups on device" FontSize="12" FontFamily="OpenSansSemibold" VerticalOptions="Center" TextColor="#10B981" />
+                    <Button Grid.Column="1" Text="Refresh" FontSize="11" MinimumHeightRequest="30" Padding="10,2" Style="{StaticResource SecondaryButton}" Clicked="OnRefreshLocalClicked" />
+                </Grid>
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Files stored in Documents/CarPulse/backups/ survive app updates. Share important ones to Google Drive or another phone for extra safety."
+                               Style="{StaticResource MutedLabel}" FontSize="11" />
+                        <VerticalStackLayout x:Name="LocalBackupsStack" Spacing="8" />
+                    </VerticalStackLayout>
+                </Border>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- Busy Overlay -->
+        <Grid x:Name="BusyOverlay" IsVisible="False" BackgroundColor="#AA070C17" InputTransparent="False">
+            <Border Style="{StaticResource Card}" HorizontalOptions="Center" VerticalOptions="Center" Padding="24,18" MinimumWidthRequest="210">
+                <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
+                    <ActivityIndicator IsRunning="True" Color="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+                    <Label x:Name="BusyLabel" Text="Working…" FontFamily="OpenSansSemibold" FontSize="13.5" HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+
+        <!-- Restore Options Overlay -->
+        <Grid x:Name="RestoreOverlay" IsVisible="False" BackgroundColor="#B8070C17" Padding="16" InputTransparent="False">
+            <Border Style="{StaticResource Card}" VerticalOptions="Center" MaximumHeightRequest="640" Padding="16">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Restore Backup" FontFamily="OpenSansSemibold" FontSize="17" />
+                        <Label x:Name="RestoreFileNameLabel" Text="" FontSize="12" FontFamily="OpenSansSemibold" LineBreakMode="MiddleTruncation"
+                               TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+                        <Label x:Name="RestoreMetaLabel" Text="" Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                        <Border x:Name="RestoreIntegrityBadge" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4" HorizontalOptions="Start">
+                            <Label x:Name="RestoreIntegrityLabel" Text="" FontSize="11" FontFamily="OpenSansSemibold" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <ScrollView Grid.Row="1">
+                        <VerticalStackLayout Spacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Restore mode" Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                                <Border Style="{StaticResource InputBox}">
+                                    <Picker x:Name="RestoreModePicker" SelectedIndexChanged="OnRestoreModeChanged" />
+                                </Border>
+                                <Label x:Name="RestoreModeHintLabel" Text="" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout x:Name="TargetVehicleBlock" IsVisible="False" Spacing="4">
+                                <Label Text="Put unmatched records into vehicle" Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                                <Border Style="{StaticResource InputBox}">
+                                    <Picker x:Name="TargetVehiclePicker" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="Data included in this backup" Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                                <VerticalStackLayout x:Name="RestoreSectionsStack" Spacing="6" />
+                            </VerticalStackLayout>
+
+                            <Border BackgroundColor="{AppThemeBinding Light=#FEF3C7, Dark=#3B2F13}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,7">
+                                <Label Text="A safety snapshot of your current data is saved automatically before restoring."
+                                       FontSize="11" TextColor="{AppThemeBinding Light=#92400E, Dark=#FDE68A}" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </ScrollView>
+
+                    <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Cancel" Style="{StaticResource SecondaryButton}" Clicked="OnCancelRestoreClicked" />
+                        <Button x:Name="ConfirmRestoreBtn" Grid.Column="1" Text="Restore Now" Clicked="OnConfirmRestoreClicked" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+
+</ContentPage>

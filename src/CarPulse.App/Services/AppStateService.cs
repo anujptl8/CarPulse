@@ -247,7 +247,7 @@ public sealed class AppStateService
         await _backupLock.WaitAsync();
         try
         {
-            var backup = await Database.ExportBackupAsync(Settings);
+            var backup = await Database.ExportBackupAsync(Settings, AppInfo.Current.VersionString);
             var json = BackupService.Serialize(backup);
             var (ok, loc) = Platforms.Android.AutoBackupService.WriteBackup(Platform.AppContext, json);
             if (ok)
@@ -264,5 +264,179 @@ public sealed class AppStateService
             _backupLock.Release();
         }
         return string.Empty;
+    }
+
+    public sealed record CreatedBackupInfo(
+        string FileName,
+        string DisplayLocation,
+        string LocalPath,
+        string MimeType,
+        bool IsZip,
+        int EmbeddedFiles,
+        int MissingFiles);
+
+    public async Task<CreatedBackupInfo?> CreateCompleteBackupAsync()
+    {
+        await _backupLock.WaitAsync();
+        try
+        {
+            var appVer = AppInfo.Current.VersionString;
+            var backup = await Database.ExportBackupAsync(Settings, appVer);
+            var fileName = BackupService.BuildBackupFileName("complete", DateTime.Now, asZip: true);
+            BackupWriteResult writeRes = new();
+
+            var (ok, displayLoc, localPath) = Platforms.Android.AutoBackupService.WriteNamedBackup(
+                Platform.AppContext,
+                fileName,
+                "application/zip",
+                stream => { writeRes = BackupArchiveService.WriteZipArchive(stream, backup, Attachments.IsManagedFile); },
+                prunePrefix: "carpulse_complete_",
+                pruneExt: ".zip",
+                maxRetained: Platforms.Android.AutoBackupService.MaxRetainedCompleteBackups);
+
+            if (!ok) return null;
+
+            var text = $"{DateTime.Now:dd MMM HH:mm} · {fileName}";
+            Settings.LastCompleteBackupText = text;
+            SettingsStore.SaveLastCompleteBackup(text);
+
+            return new CreatedBackupInfo(
+                fileName,
+                displayLoc,
+                localPath,
+                "application/zip",
+                IsZip: true,
+                EmbeddedFiles: writeRes.EmbeddedFileCount,
+                MissingFiles: writeRes.MissingFileCount);
+        }
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            _backupLock.Release();
+        }
+    }
+
+    public async Task<CreatedBackupInfo?> CreateSectionBackupAsync(BackupSection section, bool activeVehicleOnly)
+    {
+        await _backupLock.WaitAsync();
+        try
+        {
+            var info = BackupSectionCatalog.Get(section);
+            Vehicle? filterVehicle = null;
+            if (activeVehicleOnly && info.SupportsVehicleScope)
+                filterVehicle = await EnsureActiveVehicleAsync();
+
+            var appVer = AppInfo.Current.VersionString;
+            var scoped = await Database.ExportScopedBackupAsync(
+                Settings,
+                section,
+                filterVehicle?.Id,
+                filterVehicle?.Name,
+                appVer);
+
+            var existingFileCount = info.MayIncludeFiles
+                ? BackupArchiveService.CountExistingLocalFiles(scoped, Attachments.IsManagedFile)
+                : 0;
+            var asZip = existingFileCount > 0;
+            var fileName = BackupService.BuildBackupFileName(info.Key, DateTime.Now, asZip, filterVehicle?.Name);
+            var mime = asZip ? "application/zip" : "application/json";
+            BackupWriteResult writeRes = new();
+
+            var (ok, displayLoc, localPath) = Platforms.Android.AutoBackupService.WriteNamedBackup(
+                Platform.AppContext,
+                fileName,
+                mime,
+                stream =>
+                {
+                    if (asZip)
+                    {
+                        writeRes = BackupArchiveService.WriteZipArchive(stream, scoped, Attachments.IsManagedFile);
+                    }
+                    else
+                    {
+                        var bytes = System.Text.Encoding.UTF8.GetBytes(BackupService.Serialize(scoped));
+                        stream.Write(bytes, 0, bytes.Length);
+                    }
+                },
+                prunePrefix: $"carpulse_{info.Key}_",
+                pruneExt: asZip ? ".zip" : ".json",
+                maxRetained: Platforms.Android.AutoBackupService.MaxRetainedSectionBackups);
+
+            if (!ok) return null;
+            return new CreatedBackupInfo(
+                fileName,
+                displayLoc,
+                localPath,
+                mime,
+                IsZip: asZip,
+                EmbeddedFiles: writeRes.EmbeddedFileCount,
+                MissingFiles: writeRes.MissingFileCount);
+        }
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            _backupLock.Release();
+        }
+    }
+
+    public async Task<CarPulseDatabase.BackupRestoreSummary> RestoreFromStreamAsync(
+        Stream backupStream,
+        BackupInspection inspection,
+        IReadOnlyCollection<BackupSection> selectedSections,
+        BackupRestoreMode mode,
+        string? fallbackVehicleId = null)
+    {
+        await _backupLock.WaitAsync();
+        try
+        {
+            // Always take an automatic safety snapshot before touching the database.
+            try
+            {
+                var pre = await Database.ExportBackupAsync(Settings, AppInfo.Current.VersionString);
+                Platforms.Android.AutoBackupService.WriteSafetySnapshot(Platform.AppContext, BackupService.Serialize(pre));
+            }
+            catch { }
+
+            Dictionary<string, string>? tokenMap = null;
+            if (inspection.IsZip && backupStream.CanSeek)
+            {
+                tokenMap = BackupArchiveService.ExtractFilesForSections(
+                    backupStream,
+                    inspection.Backup,
+                    selectedSections,
+                    Attachments.AttachmentsDirectory,
+                    Attachments.VaultDirectory);
+            }
+
+            var summary = await Database.RestoreSectionsAsync(
+                inspection.Backup,
+                selectedSections,
+                mode,
+                fallbackVehicleId,
+                p => BackupArchiveService.ResolveRestoredPath(p, tokenMap) ?? string.Empty);
+            summary.ExtractedFiles = tokenMap?.Count ?? 0;
+
+            if (selectedSections.Contains(BackupSection.Settings) && inspection.Backup.Settings != null)
+            {
+                var restored = inspection.Backup.Settings;
+                restored.LastAutoBackupText = Settings.LastAutoBackupText;
+                restored.LastCompleteBackupText = Settings.LastCompleteBackupText;
+                SaveSettings(restored, scheduleNotifications: true, triggerSync: false, triggerAutoBackup: false);
+            }
+
+            await EnsureActiveVehicleAsync();
+            NotifyDataChanged(dataMutated: false);
+            return summary;
+        }
+        finally
+        {
+            _backupLock.Release();
+        }
     }
 }

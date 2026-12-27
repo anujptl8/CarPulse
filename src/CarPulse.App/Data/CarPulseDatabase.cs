@@ -575,13 +575,53 @@ public sealed class CarPulseDatabase
         return Math.Max(vehicle.InitialOdometerKm, Math.Max(maxFuel, Math.Max(maxExp, maxTrip)));
     }
 
-    // Full backup / restore
-    public async Task<CarPulseBackup> ExportBackupAsync(AppSettings settings)
+    // Full and scoped backup / restore
+    public async Task<Dictionary<BackupSection, int>> GetBackupSummaryCountsAsync(string? vehicleId = null)
+    {
+        var conn = await GetConnectionAsync();
+        var scoped = !string.IsNullOrWhiteSpace(vehicleId);
+
+        async Task<int> CountTable(string table, string col = "VehicleId") =>
+            scoped
+                ? await conn.ExecuteScalarAsync<int>($"SELECT COUNT(*) FROM {table} WHERE {col} = ?", vehicleId!)
+                : await conn.ExecuteScalarAsync<int>($"SELECT COUNT(*) FROM {table}");
+
+        var vehicles = scoped ? 1 : await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM vehicles");
+        var specs = await CountTable("vehicle_specs");
+        var fuel = await CountTable("fuel_entries");
+        var expenses = await CountTable("expense_entries");
+        var trips = await CountTable("trips");
+        var reminders = await CountTable("reminders");
+        var planner = await CountTable("planner_tasks") + await CountTable("checklists");
+        var tyres = await CountTable("tyre_logs");
+        var docs = await CountTable("documents");
+        var places = await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM saved_places")
+                     + await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM privacy_zones");
+
+        return new Dictionary<BackupSection, int>
+        {
+            [BackupSection.Garage] = vehicles + specs,
+            [BackupSection.Refuels] = fuel,
+            [BackupSection.Expenses] = expenses,
+            [BackupSection.Trips] = trips,
+            [BackupSection.Reminders] = reminders,
+            [BackupSection.Planner] = planner,
+            [BackupSection.Tyres] = tyres,
+            [BackupSection.Documents] = docs,
+            [BackupSection.Places] = places,
+            [BackupSection.Settings] = 1
+        };
+    }
+
+    public async Task<CarPulseBackup> ExportBackupAsync(AppSettings settings, string appVersion = "")
     {
         var conn = await GetConnectionAsync();
         return new CarPulseBackup
         {
-            SchemaVersion = 3,
+            SchemaVersion = CarPulseBackup.CurrentSchemaVersion,
+            BackupKind = "full",
+            IncludedSections = BackupSectionCatalog.All.Select(s => s.Key).ToList(),
+            AppVersion = appVersion,
             ExportedAtUtc = DateTime.UtcNow,
             Settings = settings,
             Vehicles = (await conn.Table<VehicleRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
@@ -608,71 +648,387 @@ public sealed class CarPulseDatabase
         };
     }
 
-    public async Task RestoreBackupAsync(CarPulseBackup backup)
+    public async Task<CarPulseBackup> ExportScopedBackupAsync(
+        AppSettings settings,
+        BackupSection section,
+        string? vehicleId = null,
+        string? vehicleName = null,
+        string appVersion = "")
     {
-        if (backup.Vehicles.Count == 0)
-            throw new InvalidDataException("Backup file contains no vehicles.");
+        var full = await ExportBackupAsync(settings, appVersion);
+        return BackupService.CreateScoped(full, [section], vehicleId, vehicleName, appVersion);
+    }
 
+    public Task RestoreBackupAsync(CarPulseBackup backup, Func<string?, string>? resolvePath = null) =>
+        RestoreSectionsAsync(backup, BackupSectionCatalog.All.Select(s => s.Section).ToList(), BackupRestoreMode.ReplaceAll, null, resolvePath);
+
+    public async Task<BackupRestoreSummary> RestoreSectionsAsync(
+        CarPulseBackup backup,
+        IReadOnlyCollection<BackupSection> selectedSections,
+        BackupRestoreMode mode,
+        string? fallbackVehicleId = null,
+        Func<string?, string>? resolvePath = null)
+    {
+        var sections = selectedSections.Distinct().ToHashSet();
+        var dataSections = sections.Where(s => s != BackupSection.Settings).ToHashSet();
+        if (mode == BackupRestoreMode.ReplaceAll && backup.Vehicles.Count == 0)
+            throw new InvalidDataException("Complete backup file contains no vehicles.");
+        if (sections.Count == 0)
+            throw new InvalidDataException("Select at least one data section to restore.");
+
+        var work = BackupService.Clone(backup);
+        string MapPath(string? p) => resolvePath != null ? resolvePath(p) : (p ?? string.Empty);
+
+        foreach (var v in work.Vehicles) v.PhotoPath = MapPath(v.PhotoPath);
+        foreach (var f in work.FuelEntries) f.ReceiptPhotoPath = MapPath(f.ReceiptPhotoPath);
+        foreach (var e in work.ExpenseEntries) e.ReceiptPhotoPath = MapPath(e.ReceiptPhotoPath);
+        foreach (var d in work.Documents) d.LocalFilePath = MapPath(d.LocalFilePath);
+
+        var summary = new BackupRestoreSummary();
         var conn = await GetConnectionAsync();
+
         await conn.RunInTransactionAsync(syncConn =>
         {
-            syncConn.DeleteAll<FuelEntryRow>();
-            syncConn.DeleteAll<ExpenseEntryRow>();
-            syncConn.DeleteAll<ReminderRow>();
-            syncConn.DeleteAll<TripEntryRow>();
-            syncConn.DeleteAll<TripTrackRow>();
-            syncConn.DeleteAll<PrivacyZoneRow>();
-            syncConn.DeleteAll<SavedPlaceRow>();
-            syncConn.DeleteAll<ParkedLocationRow>();
-            syncConn.DeleteAll<VehicleDocumentRow>();
-            syncConn.DeleteAll<VehicleSpecsRow>();
-            syncConn.DeleteAll<TyreLogRow>();
-            syncConn.DeleteAll<PlannerTaskRow>();
-            syncConn.DeleteAll<ChecklistRow>();
-            syncConn.DeleteAll<VehicleRow>();
-            syncConn.DeleteAll<ExpenseCategoryRow>();
-
-            var cats = backup.Categories.Count > 0 ? backup.Categories : ExpenseCategory.CreateDefaults();
-            syncConn.InsertAll(cats.Select(ExpenseCategoryRow.FromDomain));
-            syncConn.InsertAll(backup.Vehicles.Select(VehicleRow.FromDomain));
-            syncConn.InsertAll(backup.ExpenseEntries.Select(ExpenseEntryRow.FromDomain));
-            syncConn.InsertAll(backup.Reminders.Select(ReminderRow.FromDomain));
-            if (backup.Trips.Count > 0)
-                syncConn.InsertAll(backup.Trips.Select(TripEntryRow.FromDomain));
-            var tripVehicleMap = backup.Trips.ToDictionary(t => t.Id, t => t.VehicleId, StringComparer.OrdinalIgnoreCase);
-            if (backup.TripTracks.Count > 0)
+            if (mode == BackupRestoreMode.ReplaceAll)
             {
-                syncConn.InsertAll(backup.TripTracks.Select(tr => new TripTrackRow
+                syncConn.DeleteAll<FuelEntryRow>();
+                syncConn.DeleteAll<ExpenseEntryRow>();
+                syncConn.DeleteAll<ReminderRow>();
+                syncConn.DeleteAll<TripEntryRow>();
+                syncConn.DeleteAll<TripTrackRow>();
+                syncConn.DeleteAll<PrivacyZoneRow>();
+                syncConn.DeleteAll<SavedPlaceRow>();
+                syncConn.DeleteAll<ParkedLocationRow>();
+                syncConn.DeleteAll<VehicleDocumentRow>();
+                syncConn.DeleteAll<VehicleSpecsRow>();
+                syncConn.DeleteAll<TyreLogRow>();
+                syncConn.DeleteAll<PlannerTaskRow>();
+                syncConn.DeleteAll<ChecklistRow>();
+                syncConn.DeleteAll<VehicleRow>();
+                syncConn.DeleteAll<ExpenseCategoryRow>();
+
+                var cats = work.Categories.Count > 0 ? work.Categories : ExpenseCategory.CreateDefaults();
+                syncConn.InsertAll(cats.Select(ExpenseCategoryRow.FromDomain));
+                syncConn.InsertAll(work.Vehicles.Select(VehicleRow.FromDomain));
+                syncConn.InsertAll(work.ExpenseEntries.Select(ExpenseEntryRow.FromDomain));
+                syncConn.InsertAll(work.Reminders.Select(ReminderRow.FromDomain));
+                if (work.Trips.Count > 0)
+                    syncConn.InsertAll(work.Trips.Select(TripEntryRow.FromDomain));
+                var tripVehicleMap = work.Trips.ToDictionary(t => t.Id, t => t.VehicleId, StringComparer.OrdinalIgnoreCase);
+                if (work.TripTracks.Count > 0)
                 {
-                    TripId = tr.TripId,
-                    VehicleId = tripVehicleMap.GetValueOrDefault(tr.TripId, string.Empty),
-                    PointsJson = System.Text.Json.JsonSerializer.Serialize(tr.Points ?? [])
-                }));
-            }
-            if (backup.PrivacyZones.Count > 0)
-                syncConn.InsertAll(backup.PrivacyZones.Select(PrivacyZoneRow.FromDomain));
-            if (backup.SavedPlaces.Count > 0)
-                syncConn.InsertAll(backup.SavedPlaces.Select(SavedPlaceRow.FromDomain));
-            if (backup.ParkedLocations.Count > 0)
-                syncConn.InsertAll(backup.ParkedLocations.Select(ParkedLocationRow.FromDomain));
-            if (backup.Documents.Count > 0)
-                syncConn.InsertAll(backup.Documents.Select(VehicleDocumentRow.FromDomain));
-            if (backup.Specs.Count > 0)
-                syncConn.InsertAll(backup.Specs.Select(VehicleSpecsRow.FromDomain));
-            if (backup.TyreLogs.Count > 0)
-                syncConn.InsertAll(backup.TyreLogs.Select(TyreLogRow.FromDomain));
-            if (backup.PlannerTasks.Count > 0)
-                syncConn.InsertAll(backup.PlannerTasks.Select(PlannerTaskRow.FromDomain));
-            if (backup.Checklists.Count > 0)
-                syncConn.InsertAll(backup.Checklists.Select(ChecklistRow.FromDomain));
+                    syncConn.InsertAll(work.TripTracks.Select(tr => new TripTrackRow
+                    {
+                        TripId = tr.TripId,
+                        VehicleId = tripVehicleMap.GetValueOrDefault(tr.TripId, string.Empty),
+                        PointsJson = System.Text.Json.JsonSerializer.Serialize(tr.Points ?? [])
+                    }));
+                }
+                if (work.PrivacyZones.Count > 0)
+                    syncConn.InsertAll(work.PrivacyZones.Select(PrivacyZoneRow.FromDomain));
+                if (work.SavedPlaces.Count > 0)
+                    syncConn.InsertAll(work.SavedPlaces.Select(SavedPlaceRow.FromDomain));
+                if (work.ParkedLocations.Count > 0)
+                    syncConn.InsertAll(work.ParkedLocations.Select(ParkedLocationRow.FromDomain));
+                if (work.Documents.Count > 0)
+                    syncConn.InsertAll(work.Documents.Select(VehicleDocumentRow.FromDomain));
+                if (work.Specs.Count > 0)
+                    syncConn.InsertAll(work.Specs.Select(VehicleSpecsRow.FromDomain));
+                if (work.TyreLogs.Count > 0)
+                    syncConn.InsertAll(work.TyreLogs.Select(TyreLogRow.FromDomain));
+                if (work.PlannerTasks.Count > 0)
+                    syncConn.InsertAll(work.PlannerTasks.Select(PlannerTaskRow.FromDomain));
+                if (work.Checklists.Count > 0)
+                    syncConn.InsertAll(work.Checklists.Select(ChecklistRow.FromDomain));
 
-            foreach (var group in backup.FuelEntries.GroupBy(f => f.VehicleId))
+                foreach (var group in work.FuelEntries.GroupBy(f => f.VehicleId))
+                {
+                    var vf = group.ToList();
+                    FuelEfficiencyCalculator.Recalculate(vf);
+                    syncConn.InsertAll(vf.Select(FuelEntryRow.FromDomain));
+                }
+
+                summary.Vehicles = work.Vehicles.Count;
+                summary.Refuels = work.FuelEntries.Count;
+                summary.Expenses = work.ExpenseEntries.Count;
+                summary.Trips = work.Trips.Count;
+                summary.Reminders = work.Reminders.Count;
+                summary.PlannerItems = work.PlannerTasks.Count + work.Checklists.Count;
+                summary.Tyres = work.TyreLogs.Count;
+                summary.Documents = work.Documents.Count;
+                summary.Places = work.SavedPlaces.Count + work.PrivacyZones.Count;
+                return;
+            }
+
+            // Partial restore (MergeSelected or ReplaceSelected)
+            var existingVehicles = syncConn.Table<VehicleRow>().Select(v => v.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var backupVehiclesById = work.Vehicles.ToDictionary(v => v.Id, StringComparer.OrdinalIgnoreCase);
+            var defaultTargetVehicleId = !string.IsNullOrWhiteSpace(fallbackVehicleId) && existingVehicles.Contains(fallbackVehicleId)
+                ? fallbackVehicleId
+                : existingVehicles.FirstOrDefault() ?? work.Vehicles.FirstOrDefault()?.Id ?? string.Empty;
+
+            var replaceOnlyVehicleId = !string.IsNullOrWhiteSpace(work.VehicleFilterId)
+                ? (existingVehicles.Contains(work.VehicleFilterId) ? work.VehicleFilterId : defaultTargetVehicleId)
+                : null;
+
+            string ResolveVehicleId(string rawVehicleId)
             {
-                var vf = group.ToList();
-                FuelEfficiencyCalculator.Recalculate(vf);
-                syncConn.InsertAll(vf.Select(FuelEntryRow.FromDomain));
+                if (!string.IsNullOrWhiteSpace(rawVehicleId) && existingVehicles.Contains(rawVehicleId))
+                    return rawVehicleId;
+                if (!string.IsNullOrWhiteSpace(rawVehicleId) && backupVehiclesById.TryGetValue(rawVehicleId, out var bv))
+                {
+                    syncConn.InsertOrReplace(VehicleRow.FromDomain(bv));
+                    existingVehicles.Add(bv.Id);
+                    summary.VehiclesAdded++;
+                    return bv.Id;
+                }
+                if (!string.IsNullOrWhiteSpace(defaultTargetVehicleId))
+                {
+                    summary.RemappedRecords++;
+                    return defaultTargetVehicleId;
+                }
+                return rawVehicleId;
+            }
+
+            void DeleteForScope(string table)
+            {
+                if (!string.IsNullOrWhiteSpace(replaceOnlyVehicleId))
+                    syncConn.Execute($"DELETE FROM {table} WHERE VehicleId = ?", replaceOnlyVehicleId);
+                else
+                    syncConn.Execute($"DELETE FROM {table}");
+            }
+
+            if (dataSections.Contains(BackupSection.Garage))
+            {
+                if (mode == BackupRestoreMode.ReplaceSelected)
+                    DeleteForScope("vehicle_specs");
+
+                foreach (var v in work.Vehicles)
+                {
+                    syncConn.InsertOrReplace(VehicleRow.FromDomain(v));
+                    existingVehicles.Add(v.Id);
+                    summary.Vehicles++;
+                }
+                foreach (var sp in work.Specs)
+                {
+                    sp.VehicleId = ResolveVehicleId(sp.VehicleId);
+                    syncConn.InsertOrReplace(VehicleSpecsRow.FromDomain(sp));
+                }
+            }
+
+            if (dataSections.Contains(BackupSection.Refuels))
+            {
+                var affectedVehicles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (mode == BackupRestoreMode.ReplaceSelected)
+                {
+                    if (!string.IsNullOrWhiteSpace(replaceOnlyVehicleId))
+                        affectedVehicles.Add(replaceOnlyVehicleId);
+                    else
+                        affectedVehicles.UnionWith(existingVehicles);
+                    DeleteForScope("fuel_entries");
+                }
+
+                foreach (var f in work.FuelEntries)
+                {
+                    f.VehicleId = ResolveVehicleId(f.VehicleId);
+                    syncConn.InsertOrReplace(FuelEntryRow.FromDomain(f));
+                    affectedVehicles.Add(f.VehicleId);
+                    summary.Refuels++;
+                }
+
+                foreach (var vid in affectedVehicles)
+                {
+                    var rows = syncConn.Table<FuelEntryRow>().Where(e => e.VehicleId == vid).ToList();
+                    if (rows.Count == 0) continue;
+                    var domain = rows.Select(r => r.ToDomain()).ToList();
+                    FuelEfficiencyCalculator.Recalculate(domain);
+                    foreach (var d in domain)
+                        syncConn.Update(FuelEntryRow.FromDomain(d));
+                }
+            }
+
+            if (dataSections.Contains(BackupSection.Expenses))
+            {
+                if (mode == BackupRestoreMode.ReplaceSelected)
+                    DeleteForScope("expense_entries");
+
+                var catIds = syncConn.Table<ExpenseCategoryRow>().Select(c => c.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var cat in work.Categories)
+                {
+                    if (!catIds.Contains(cat.Id))
+                    {
+                        syncConn.InsertOrReplace(ExpenseCategoryRow.FromDomain(cat));
+                        catIds.Add(cat.Id);
+                    }
+                }
+                foreach (var def in ExpenseCategory.CreateDefaults())
+                {
+                    if (!catIds.Contains(def.Id))
+                        syncConn.InsertOrReplace(ExpenseCategoryRow.FromDomain(def));
+                }
+
+                foreach (var ex in work.ExpenseEntries)
+                {
+                    ex.VehicleId = ResolveVehicleId(ex.VehicleId);
+                    syncConn.InsertOrReplace(ExpenseEntryRow.FromDomain(ex));
+                    summary.Expenses++;
+                }
+            }
+
+            if (dataSections.Contains(BackupSection.Trips))
+            {
+                if (mode == BackupRestoreMode.ReplaceSelected)
+                {
+                    DeleteForScope("trip_tracks");
+                    DeleteForScope("trips");
+                    DeleteForScope("parked_locations");
+                }
+
+                var tripVehicleMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var t in work.Trips)
+                {
+                    t.VehicleId = ResolveVehicleId(t.VehicleId);
+                    syncConn.InsertOrReplace(TripEntryRow.FromDomain(t));
+                    tripVehicleMap[t.Id] = t.VehicleId;
+                    summary.Trips++;
+                }
+                foreach (var tr in work.TripTracks)
+                {
+                    var vid = tripVehicleMap.GetValueOrDefault(tr.TripId, string.Empty);
+                    if (string.IsNullOrWhiteSpace(vid))
+                    {
+                        var existingTrip = syncConn.Find<TripEntryRow>(tr.TripId);
+                        if (existingTrip != null) vid = existingTrip.VehicleId;
+                    }
+                    syncConn.InsertOrReplace(new TripTrackRow
+                    {
+                        TripId = tr.TripId,
+                        VehicleId = vid,
+                        PointsJson = System.Text.Json.JsonSerializer.Serialize(tr.Points ?? [])
+                    });
+                }
+                foreach (var pk in work.ParkedLocations)
+                {
+                    pk.VehicleId = ResolveVehicleId(pk.VehicleId);
+                    syncConn.InsertOrReplace(ParkedLocationRow.FromDomain(pk));
+                }
+            }
+
+            if (dataSections.Contains(BackupSection.Reminders))
+            {
+                if (mode == BackupRestoreMode.ReplaceSelected)
+                    DeleteForScope("reminders");
+                foreach (var r in work.Reminders)
+                {
+                    r.VehicleId = ResolveVehicleId(r.VehicleId);
+                    syncConn.InsertOrReplace(ReminderRow.FromDomain(r));
+                    summary.Reminders++;
+                }
+            }
+
+            if (dataSections.Contains(BackupSection.Planner))
+            {
+                if (mode == BackupRestoreMode.ReplaceSelected)
+                {
+                    DeleteForScope("planner_tasks");
+                    DeleteForScope("checklists");
+                }
+                foreach (var p in work.PlannerTasks)
+                {
+                    p.VehicleId = ResolveVehicleId(p.VehicleId);
+                    syncConn.InsertOrReplace(PlannerTaskRow.FromDomain(p));
+                    summary.PlannerItems++;
+                }
+                foreach (var c in work.Checklists)
+                {
+                    c.VehicleId = ResolveVehicleId(c.VehicleId);
+                    syncConn.InsertOrReplace(ChecklistRow.FromDomain(c));
+                    summary.PlannerItems++;
+                }
+            }
+
+            if (dataSections.Contains(BackupSection.Tyres))
+            {
+                if (mode == BackupRestoreMode.ReplaceSelected)
+                    DeleteForScope("tyre_logs");
+                foreach (var ty in work.TyreLogs)
+                {
+                    ty.VehicleId = ResolveVehicleId(ty.VehicleId);
+                    syncConn.InsertOrReplace(TyreLogRow.FromDomain(ty));
+                    summary.Tyres++;
+                }
+            }
+
+            if (dataSections.Contains(BackupSection.Documents))
+            {
+                if (mode == BackupRestoreMode.ReplaceSelected)
+                    DeleteForScope("documents");
+                foreach (var doc in work.Documents)
+                {
+                    doc.VehicleId = ResolveVehicleId(doc.VehicleId);
+                    syncConn.InsertOrReplace(VehicleDocumentRow.FromDomain(doc));
+                    summary.Documents++;
+                }
+            }
+
+            if (dataSections.Contains(BackupSection.Places))
+            {
+                if (mode == BackupRestoreMode.ReplaceSelected)
+                {
+                    syncConn.DeleteAll<SavedPlaceRow>();
+                    syncConn.DeleteAll<PrivacyZoneRow>();
+                }
+                foreach (var sp in work.SavedPlaces)
+                {
+                    syncConn.InsertOrReplace(SavedPlaceRow.FromDomain(sp));
+                    summary.Places++;
+                }
+                foreach (var pz in work.PrivacyZones)
+                {
+                    syncConn.InsertOrReplace(PrivacyZoneRow.FromDomain(pz));
+                    summary.Places++;
+                }
             }
         });
+
+        return summary;
+    }
+
+    public sealed class BackupRestoreSummary
+    {
+        public int Vehicles { get; set; }
+        public int VehiclesAdded { get; set; }
+        public int Refuels { get; set; }
+        public int Expenses { get; set; }
+        public int Trips { get; set; }
+        public int Reminders { get; set; }
+        public int PlannerItems { get; set; }
+        public int Tyres { get; set; }
+        public int Documents { get; set; }
+        public int Places { get; set; }
+        public int RemappedRecords { get; set; }
+        public int ExtractedFiles { get; set; }
+
+        public string ToReadableString()
+        {
+            var parts = new List<string>();
+            if (Vehicles > 0) parts.Add($"{Vehicles} vehicle(s)");
+            if (VehiclesAdded > 0) parts.Add($"{VehiclesAdded} linked vehicle(s) added");
+            if (Refuels > 0) parts.Add($"{Refuels} refuel(s)");
+            if (Expenses > 0) parts.Add($"{Expenses} service/cost record(s)");
+            if (Trips > 0) parts.Add($"{Trips} trip(s)");
+            if (Reminders > 0) parts.Add($"{Reminders} reminder(s)");
+            if (PlannerItems > 0) parts.Add($"{PlannerItems} planner/checklist item(s)");
+            if (Tyres > 0) parts.Add($"{Tyres} tyre log(s)");
+            if (Documents > 0) parts.Add($"{Documents} document(s)");
+            if (Places > 0) parts.Add($"{Places} place(s)/zone(s)");
+            if (ExtractedFiles > 0) parts.Add($"{ExtractedFiles} attached file(s)");
+            if (parts.Count == 0) return "No matching records found in the selected section(s).";
+            var text = string.Join(", ", parts);
+            if (RemappedRecords > 0)
+                text += $"\n({RemappedRecords} record(s) linked to your chosen vehicle.)";
+            return text;
+        }
     }
 
     private sealed class TableColInfo

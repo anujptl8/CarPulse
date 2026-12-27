@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.9.1
+
+- **Complete App Backup (.zip):** Back up everything in one file—vehicles, refuels, service logs, trips, GPS routes, reminders, planner, checklists, tyre logs, saved places, settings, and attached photos/documents—with built-in checksum verification so nothing is lost if you reinstall or switch phones.
+- **Separate category backups:** Save and restore Garage & Specs, Refuels, Service & Mods, Trips & GPS Tracks, Reminders, Planner & Checklists, Tyre Logs, Documents Vault, and Saved Places separately, for either all vehicles or just your active vehicle.
+- **New Backup & Restore Center:** Added a dedicated screen (from Settings) with live item counts, a list of backups saved on your phone (Restore, Share, Delete), merge or replace options when restoring, section picking from complete backups, and an automatic safety snapshot before every restore.
+
 ## v3.9.0
 
 - **On-screen Location prompt:** Replaced the notification-bar GPS alert with an on-screen "Turn on Location to start a trip" dialog (Turn On / Cancel), and recording starts automatically once you switch Location on and return to the app.

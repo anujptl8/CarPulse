@@ -5,7 +5,30 @@ public sealed class AttachmentStore
     private readonly string _root = Path.Combine(FileSystem.AppDataDirectory, "attachments");
     private readonly string _vaultRoot = Path.Combine(FileSystem.AppDataDirectory, "vault");
 
+    public string AttachmentsDirectory => _root;
     public string VaultDirectory => _vaultRoot;
+
+    public bool IsManagedFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        return IsWithin(path, _root) || IsWithin(path, _vaultRoot);
+    }
+
+    private static bool IsWithin(string path, string root)
+    {
+        try
+        {
+            var fullPath = Path.GetFullPath(path);
+            var fullRoot = Path.GetFullPath(root);
+            if (!fullRoot.EndsWith(Path.DirectorySeparatorChar))
+                fullRoot += Path.DirectorySeparatorChar;
+            return fullPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public async Task<string?> PickAndSavePhotoAsync(string prefix)
     {
