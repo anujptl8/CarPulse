@@ -1,13 +1,32 @@
+using System.Text.Json.Serialization;
+
 namespace CarPulse.Core.Models;
 
 public sealed class TripEntry
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string VehicleId { get; set; } = string.Empty;
-    public string Title { get; set; } = string.Empty;
     public string Category { get; set; } = "Personal"; // Personal, Business, Commute, Road Trip
     public string StartPlace { get; set; } = string.Empty;
     public string EndPlace { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public string Title
+    {
+        get
+        {
+            var s = ShortLabel(StartPlace);
+            var e = ShortLabel(EndPlace);
+            if (!string.IsNullOrWhiteSpace(s) && !string.IsNullOrWhiteSpace(e))
+                return $"{s} → {e}";
+            if (!string.IsNullOrWhiteSpace(s)) return s;
+            if (!string.IsNullOrWhiteSpace(e)) return e;
+            return $"Drive · {StartedAtUtc.ToLocalTime():dd MMM HH:mm}";
+        }
+    }
+
+    private static string ShortLabel(string? place) =>
+        string.IsNullOrWhiteSpace(place) ? string.Empty : place.Split(',')[0].Trim();
     public DateTime StartedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? EndedAtUtc { get; set; }
     public double? StartOdometerKm { get; set; }

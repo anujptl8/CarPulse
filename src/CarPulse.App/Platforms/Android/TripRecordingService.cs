@@ -395,14 +395,9 @@ public sealed class TripRecordingService : Service, ILocationListener
                             estCost = Math.Round(recent.ComputedCostPerKm.Value * metrics.DistanceKm, 0);
                     }
 
-                    var title = !string.IsNullOrWhiteSpace(startPlace) && !string.IsNullOrWhiteSpace(endPlace)
-                        ? $"{startPlace.Split(',')[0]} → {endPlace.Split(',')[0]}"
-                        : $"Drive · {cleaned[0].TimestampUtc.ToLocalTime():dd MMM HH:mm}";
-
                     var trip = new TripEntry
                     {
                         VehicleId = vId,
-                        Title = title,
                         Category = "Personal",
                         StartPlace = startPlace,
                         EndPlace = endPlace,

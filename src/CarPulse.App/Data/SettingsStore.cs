@@ -17,7 +17,6 @@ public sealed class SettingsStore
     internal const string KeyDateFmt = "cp_date_format";
     internal const string KeyRemDays = "cp_rem_due_days";
     internal const string KeyRemKm = "cp_rem_due_km";
-    internal const string KeyOnline = "cp_enable_online";
     internal const string KeyAppLock = "cp_app_lock";
     internal const string KeyNotifications = "cp_notifications_enabled";
     internal const string KeyAutoBackup = "cp_auto_backup";
@@ -53,7 +52,6 @@ public sealed class SettingsStore
         DateFormat = Preferences.Default.Get(KeyDateFmt, "dd-MM-yyyy"),
         ReminderDueSoonDays = Preferences.Default.Get(KeyRemDays, 14),
         ReminderDueSoonKm = Preferences.Default.Get(KeyRemKm, 500.0),
-        EnableOnlineLookups = Preferences.Default.Get(KeyOnline, true),
         AppLockEnabled = Preferences.Default.Get(KeyAppLock, false),
         NotificationsEnabled = Preferences.Default.Get(KeyNotifications, false),
         AutoBackupEnabled = Preferences.Default.Get(KeyAutoBackup, true),
@@ -82,7 +80,6 @@ public sealed class SettingsStore
         Preferences.Default.Set(KeyDateFmt, string.IsNullOrWhiteSpace(s.DateFormat) ? "dd-MM-yyyy" : s.DateFormat);
         Preferences.Default.Set(KeyRemDays, Math.Max(1, s.ReminderDueSoonDays));
         Preferences.Default.Set(KeyRemKm, Math.Max(10, s.ReminderDueSoonKm));
-        Preferences.Default.Set(KeyOnline, s.EnableOnlineLookups);
         Preferences.Default.Set(KeyAppLock, s.AppLockEnabled);
         Preferences.Default.Set(KeyNotifications, s.NotificationsEnabled);
         Preferences.Default.Set(KeyAutoBackup, s.AutoBackupEnabled);

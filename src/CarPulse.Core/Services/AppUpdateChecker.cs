@@ -19,9 +19,7 @@ public sealed class AvailableUpdate
 
 public static class AppUpdateChecker
 {
-    public const string ReleasesApiUrl = "https://api.github.com/repos/anujptl8/CarPulse/releases?per_page=20";
     public const string LatestReleaseApiUrl = "https://api.github.com/repos/anujptl8/CarPulse/releases/latest";
-    public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(1);
     public static readonly TimeSpan InstantCheckCooldown = TimeSpan.FromSeconds(15);
     public static readonly TimeSpan PostponeDuration = TimeSpan.FromDays(2);
 
@@ -52,20 +50,6 @@ public static class AppUpdateChecker
         var cur = ParseVersion(currentVersion);
         var cand = ParseVersion(candidateVersion);
         return cur != null && cand != null && cand > cur;
-    }
-
-    public static bool ShouldCheckNow(DateTime? lastCheckedUtc, DateTime nowUtc)
-    {
-        if (!lastCheckedUtc.HasValue) return true;
-        var lastUtc = lastCheckedUtc.Value.ToUniversalTime();
-        var curUtc = nowUtc.ToUniversalTime();
-        if (curUtc < lastUtc) return true;
-        var lastLocal = lastUtc.ToLocalTime();
-        var curLocal = curUtc.ToLocalTime();
-        return lastLocal.Year != curLocal.Year ||
-               lastLocal.Month != curLocal.Month ||
-               lastLocal.Day != curLocal.Day ||
-               lastLocal.Hour != curLocal.Hour;
     }
 
     public static bool IsPostponed(DateTime? postponedUntilUtc, DateTime nowUtc) =>

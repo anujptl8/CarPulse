@@ -62,7 +62,7 @@ public class TripIntegrationTests
             new() { TimestampUtc = t0.AddSeconds(60), Lat = 18.5260, Lon = 73.8567, AltitudeM = 568 }, // outside (~620m north)
             new() { TimestampUtc = t0.AddSeconds(120), Lat = 18.5310, Lon = 73.8567, AltitudeM = 572 } // outside (~1.18km north)
         };
-        var trip = new TripEntry { Title = "Morning Run", StartedAtUtc = t0, VehicleId = "v1" };
+        var trip = new TripEntry { StartPlace = "Home", EndPlace = "Market", StartedAtUtc = t0, VehicleId = "v1" };
 
         var gpx = GpxService.ExportGpx(trip, pts, [home]);
         Assert.DoesNotContain("18.5204", gpx);
@@ -70,7 +70,7 @@ public class TripIntegrationTests
         Assert.Contains("18.531", gpx);
 
         var (imported, importedPts) = GpxService.ImportGpx(gpx, "v1");
-        Assert.Equal("Morning Run", imported.Title);
+        Assert.Equal("Home → Market", imported.Title);
         Assert.Equal("GPX", imported.Source);
         Assert.Equal(2, importedPts.Count);
         Assert.True(imported.DistanceKm > 0.4);
@@ -82,15 +82,15 @@ public class TripIntegrationTests
         var now = new DateTime(2026, 12, 26, 12, 0, 0);
         var trips = new List<TripEntry>
         {
-            new() { Title = "Office Commute", StartPlace = "Baner", EndPlace = "Hinjewadi", Tags = "Commute", DistanceKm = 14, StartedAtUtc = now.AddDays(-1).ToUniversalTime() },
-            new() { Title = "Mumbai Highway", StartPlace = "Pune", EndPlace = "Mumbai", Tags = "Road Trip", DistanceKm = 148, StartedAtUtc = new DateTime(2026, 10, 12, 7, 0, 0).ToUniversalTime() },
-            new() { Title = "Quick Errand", StartPlace = "Home", EndPlace = "Market", DistanceKm = 4, StartedAtUtc = now.AddDays(-4).ToUniversalTime() }
+            new() { StartPlace = "Baner", EndPlace = "Hinjewadi", Tags = "Commute", Notes = "Office commute", DistanceKm = 14, StartedAtUtc = now.AddDays(-1).ToUniversalTime() },
+            new() { StartPlace = "Pune", EndPlace = "Mumbai", Tags = "Road Trip", DistanceKm = 148, StartedAtUtc = new DateTime(2026, 10, 12, 7, 0, 0).ToUniversalTime() },
+            new() { StartPlace = "Home", EndPlace = "Market", DistanceKm = 4, StartedAtUtc = now.AddDays(-4).ToUniversalTime() }
         };
 
         Assert.Single(TripAnalyticsService.SearchTrips(trips, "over 50 km", now));
-        Assert.Equal("Mumbai Highway", TripAnalyticsService.SearchTrips(trips, "12 oct", now)[0].Title);
-        Assert.Equal("Office Commute", TripAnalyticsService.SearchTrips(trips, "yesterday", now)[0].Title);
-        Assert.Equal("Office Commute", TripAnalyticsService.SearchTrips(trips, "offce", now)[0].Title);
+        Assert.Equal("Pune → Mumbai", TripAnalyticsService.SearchTrips(trips, "12 oct", now)[0].Title);
+        Assert.Equal("Baner → Hinjewadi", TripAnalyticsService.SearchTrips(trips, "yesterday", now)[0].Title);
+        Assert.Equal("Baner → Hinjewadi", TripAnalyticsService.SearchTrips(trips, "offce", now)[0].Title);
         Assert.Equal(2, TripAnalyticsService.SearchTrips(trips, "last week", now).Count);
     }
 
@@ -100,8 +100,8 @@ public class TripIntegrationTests
         var t0 = new DateTime(2026, 12, 10, 8, 0, 0, DateTimeKind.Utc);
         var trips = new List<TripEntry>
         {
-            new() { Title = "Drive A", DistanceKm = 40, MovingSeconds = 3600, IdleSeconds = 300, CruisingSpeedKmh = 60, MaxSpeedKmh = 85, FluidityScore = 88, StartedAtUtc = t0 },
-            new() { Title = "Cab Ride", DistanceKm = 30, MovingSeconds = 2400, IsPassenger = true, StartedAtUtc = t0.AddDays(1) }
+            new() { StartPlace = "Pune", EndPlace = "Lonavala", DistanceKm = 40, MovingSeconds = 3600, IdleSeconds = 300, CruisingSpeedKmh = 60, MaxSpeedKmh = 85, FluidityScore = 88, StartedAtUtc = t0 },
+            new() { StartPlace = "Home", EndPlace = "Station", DistanceKm = 30, MovingSeconds = 2400, IsPassenger = true, StartedAtUtc = t0.AddDays(1) }
         };
 
         var excl = TripAnalyticsService.ComputePeriodInsights(trips, t0.AddDays(-1), t0.AddDays(5), includePassenger: false);
@@ -180,7 +180,7 @@ public class TripIntegrationTests
             var m = TripAnalyticsService.AnalyzeTrack(pts, 15);
             var t = new TripEntry
             {
-                Id = id, VehicleId = "v1", Title = $"{sPlace} → {ePlace}",
+                Id = id, VehicleId = "v1",
                 StartPlace = sPlace, EndPlace = ePlace,
                 StartedAtUtc = pts[0].TimestampUtc, EndedAtUtc = pts[^1].TimestampUtc,
                 StartLat = pts[0].Lat, StartLon = pts[0].Lon, EndLat = pts[^1].Lat, EndLon = pts[^1].Lon,
@@ -208,7 +208,7 @@ public class TripIntegrationTests
         Assert.Equal(3, merged.LegCount);
         Assert.Equal("Wada", merged.StartPlace);
         Assert.Equal("Wada", merged.EndPlace);
-        Assert.Contains("2 stops", merged.Title);
+        Assert.Equal("Wada → Wada", merged.Title);
         Assert.Equal(0, merged.IdleSeconds); // Shopping gaps must not count as engine idle!
 
         var analyzed = TripAnalyticsService.AnalyzeTrack(mergedPts, stopThresholdMinutes: 2);

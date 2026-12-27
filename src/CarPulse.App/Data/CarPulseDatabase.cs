@@ -39,6 +39,15 @@ public sealed class CarPulseDatabase
             await conn.CreateTableAsync<PrivacyZoneRow>();
             await conn.CreateTableAsync<ParkedLocationRow>();
 
+            // Drop removed legacy trips.Title column on upgraded databases.
+            try
+            {
+                var cols = await conn.QueryAsync<TableColInfo>("PRAGMA table_info(trips)");
+                if (cols.Any(c => string.Equals(c.name, "Title", StringComparison.OrdinalIgnoreCase)))
+                    await conn.ExecuteAsync("ALTER TABLE trips DROP COLUMN Title");
+            }
+            catch { }
+
             // Seed default categories once, and ensure newly added built-in categories exist for upgraded installs.
             var existingCatIds = (await conn.Table<ExpenseCategoryRow>().ToListAsync())
                 .Select(c => c.Id)
@@ -236,12 +245,6 @@ public sealed class CarPulseDatabase
             ? await conn.Table<ExpenseCategoryRow>().Where(c => c.Group == (int)group.Value).OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync()
             : await conn.Table<ExpenseCategoryRow>().OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync();
         return rows.Select(r => r.ToDomain()).ToList();
-    }
-
-    public async Task SaveCategoryAsync(ExpenseCategory category)
-    {
-        var conn = await GetConnectionAsync();
-        await conn.InsertOrReplaceAsync(ExpenseCategoryRow.FromDomain(category));
     }
 
     // Expenses
@@ -646,5 +649,10 @@ public sealed class CarPulseDatabase
                 syncConn.InsertAll(vf.Select(FuelEntryRow.FromDomain));
             }
         });
+    }
+
+    private sealed class TableColInfo
+    {
+        public string name { get; set; } = string.Empty;
     }
 }

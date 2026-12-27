@@ -270,7 +270,6 @@ public sealed class TripEntryRow
 {
     [PrimaryKey] public string Id { get; set; } = string.Empty;
     [Indexed] public string VehicleId { get; set; } = string.Empty;
-    public string Title { get; set; } = string.Empty;
     public string Category { get; set; } = "Personal";
     public string StartPlace { get; set; } = string.Empty;
     public string EndPlace { get; set; } = string.Empty;
@@ -307,7 +306,7 @@ public sealed class TripEntryRow
 
     public TripEntry ToDomain() => new()
     {
-        Id = Id, VehicleId = VehicleId, Title = Title, Category = Category,
+        Id = Id, VehicleId = VehicleId, Category = Category,
         StartPlace = StartPlace, EndPlace = EndPlace,
         StartedAtUtc = VehicleRow.AsUtc(StartedAtUtc),
         EndedAtUtc = VehicleRow.AsUtc(EndedAtUtc),
@@ -327,7 +326,7 @@ public sealed class TripEntryRow
 
     public static TripEntryRow FromDomain(TripEntry t) => new()
     {
-        Id = t.Id, VehicleId = t.VehicleId, Title = t.Title, Category = t.Category,
+        Id = t.Id, VehicleId = t.VehicleId, Category = t.Category,
         StartPlace = t.StartPlace, EndPlace = t.EndPlace,
         StartedAtUtc = t.StartedAtUtc, EndedAtUtc = t.EndedAtUtc,
         StartOdometerKm = t.StartOdometerKm, EndOdometerKm = t.EndOdometerKm,

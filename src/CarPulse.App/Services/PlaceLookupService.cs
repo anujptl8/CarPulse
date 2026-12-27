@@ -39,7 +39,7 @@ public static class PlaceLookupService
         return await ReverseGeocodeSafeAsync(lat, lon, privacyZones, lookupEnabled);
     }
 
-    public static async Task<string> ReverseGeocodeSafeAsync(
+    private static async Task<string> ReverseGeocodeSafeAsync(
         double lat,
         double lon,
         IReadOnlyList<PrivacyZone>? privacyZones,

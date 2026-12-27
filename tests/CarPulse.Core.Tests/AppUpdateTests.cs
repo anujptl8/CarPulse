@@ -22,17 +22,9 @@ public class AppUpdateTests
     }
 
     [Fact]
-    public void ShouldCheckNow_And_ShouldShowPopup_EnforceClockHourAndPermanentPostpone()
+    public void ShouldShowPopup_And_Banner_EnforceTwoDayPostpone()
     {
         var atTopOfHour = new DateTime(2026, 12, 25, 12, 0, 5, DateTimeKind.Local).ToUniversalTime();
-        var sameHourLater = new DateTime(2026, 12, 25, 12, 59, 59, DateTimeKind.Local).ToUniversalTime();
-        var prevHourEnd = new DateTime(2026, 12, 25, 11, 59, 59, DateTimeKind.Local).ToUniversalTime();
-        var nextHourStart = new DateTime(2026, 12, 25, 13, 0, 0, DateTimeKind.Local).ToUniversalTime();
-
-        Assert.True(AppUpdateChecker.ShouldCheckNow(null, atTopOfHour));
-        Assert.False(AppUpdateChecker.ShouldCheckNow(atTopOfHour, sameHourLater));
-        Assert.True(AppUpdateChecker.ShouldCheckNow(prevHourEnd, atTopOfHour));
-        Assert.True(AppUpdateChecker.ShouldCheckNow(sameHourLater, nextHourStart));
 
         var update = new AvailableUpdate
         {

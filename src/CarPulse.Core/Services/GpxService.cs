@@ -85,11 +85,28 @@ public static class GpxService
             }
         }
 
+        var startPlace = string.Empty;
+        var endPlace = string.Empty;
+        var arrowIdx = title.IndexOf('→');
+        if (arrowIdx > 0)
+        {
+            startPlace = title[..arrowIdx].Trim();
+            endPlace = title[(arrowIdx + 1)..].Trim();
+        }
+        else if (!string.IsNullOrWhiteSpace(title) &&
+                 !string.Equals(title, "Imported GPX Trip", StringComparison.OrdinalIgnoreCase) &&
+                 !string.Equals(title, "Car Pulse Trip", StringComparison.OrdinalIgnoreCase) &&
+                 !string.Equals(title, "Drive", StringComparison.OrdinalIgnoreCase))
+        {
+            startPlace = title;
+        }
+
         var metrics = TripAnalyticsService.AnalyzeTrack(cleaned);
         var trip = new TripEntry
         {
             VehicleId = vehicleId,
-            Title = title,
+            StartPlace = startPlace,
+            EndPlace = endPlace,
             Category = "Personal",
             StartedAtUtc = cleaned[0].TimestampUtc,
             EndedAtUtc = cleaned[^1].TimestampUtc,

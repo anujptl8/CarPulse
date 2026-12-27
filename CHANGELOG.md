@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.8.3
+
+- **Simpler trip titles:** Trips now always use "Start → End" as their title instead of storing a separate title field, and removed the duplicate route line on trip cards.
+- **Smaller, cleaner app:** Removed unused files, leftover settings, and unused database storage (including dropping the old Trip title column automatically).
+
 ## v3.8.2
 
 - **Currency dropdown:** Replaced the free-text Currency box in Settings with a dropdown of 25 major currency symbols.

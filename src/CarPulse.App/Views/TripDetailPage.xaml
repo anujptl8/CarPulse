@@ -83,9 +83,6 @@
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Trip Details" Style="{StaticResource SectionTitle}" />
-                    <Border Style="{StaticResource InputBox}">
-                        <Entry x:Name="TitleEntry" Placeholder="Trip title" />
-                    </Border>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Border Style="{StaticResource InputBox}">
                             <Entry x:Name="StartPlaceEntry" Placeholder="Start place" />

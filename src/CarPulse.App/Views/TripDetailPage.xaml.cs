@@ -139,7 +139,6 @@ public partial class TripDetailPage : ContentPage
         }
 
         // Edit form
-        TitleEntry.Text = _trip.Title;
         StartPlaceEntry.Text = _trip.StartPlace;
         EndPlaceEntry.Text = _trip.EndPlace;
         var vIdx = _vehicles.FindIndex(v => v.Id == _trip.VehicleId);
@@ -193,7 +192,6 @@ public partial class TripDetailPage : ContentPage
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
         if (_trip == null) return;
-        _trip.Title = TitleEntry.Text?.Trim() ?? _trip.Title;
         _trip.StartPlace = StartPlaceEntry.Text?.Trim() ?? string.Empty;
         _trip.EndPlace = EndPlaceEntry.Text?.Trim() ?? string.Empty;
         if (VehiclePicker.SelectedIndex >= 0 && VehiclePicker.SelectedIndex < _vehicles.Count)
@@ -271,7 +269,6 @@ public partial class TripDetailPage : ContentPage
         var secondTrip = new TripEntry
         {
             VehicleId = _trip.VehicleId,
-            Title = $"Drive · {secondPts[0].TimestampUtc.ToLocalTime():dd MMM HH:mm}",
             Category = _trip.Category,
             Tags = _trip.Tags,
             IsPassenger = _trip.IsPassenger,

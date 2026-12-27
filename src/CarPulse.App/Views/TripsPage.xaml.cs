@@ -161,13 +161,13 @@ public partial class TripsPage : ContentPage
             var stack = new VerticalStackLayout { Spacing = 4 };
 
             var top = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)], ColumnSpacing = 8 };
-            var titleText = string.IsNullOrWhiteSpace(t.Title) ? $"{t.Category} Drive" : t.Title;
+            var titleText = t.Title;
             top.Add(new Label { Text = titleText, FontFamily = "OpenSansSemibold", FontSize = 14.5, LineBreakMode = LineBreakMode.TailTruncation }, 0, 0);
             top.Add(new Label { Text = $"{UnitConverter.FromKm(t.DistanceKm, dUnit):0.#} {dLabel}", FontFamily = "OpenSansSemibold", FontSize = 14, TextColor = accent }, 1, 0);
             stack.Add(top);
 
             var route = string.Join(" → ", new[] { t.StartPlace, t.EndPlace }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            if (!string.IsNullOrWhiteSpace(route))
+            if (!string.IsNullOrWhiteSpace(route) && !string.Equals(route, titleText, StringComparison.OrdinalIgnoreCase))
                 stack.Add(new Label { Text = route, FontSize = 12, TextColor = muted, LineBreakMode = LineBreakMode.TailTruncation });
 
             var metaParts = new List<string> { t.StartedAtUtc.ToLocalTime().ToString("dd MMM, HH:mm") };
@@ -255,8 +255,11 @@ public partial class TripsPage : ContentPage
         }
         if (choice != "Log Trip Manually") return;
 
-        var title = await DisplayPromptAsync("Trip Title", "e.g. Office commute or Pune highway run:", "Next", "Cancel", maxLength: 60);
-        if (string.IsNullOrWhiteSpace(title)) return;
+        var startPlace = await DisplayPromptAsync("Start Place", "e.g. Wada or Home:", "Next", "Cancel", maxLength: 60);
+        if (startPlace == null) return;
+        var endPlace = await DisplayPromptAsync("End Place", "e.g. Mumbai or Office:", "Next", "Cancel", maxLength: 60);
+        if (endPlace == null) return;
+        if (string.IsNullOrWhiteSpace(startPlace) && string.IsNullOrWhiteSpace(endPlace)) return;
         var distText = await DisplayPromptAsync("Distance", $"Enter distance ({UnitConverter.DistanceLabel(_state.Settings.DistanceUnit)}):", "Save", "Cancel", keyboard: Keyboard.Numeric);
         var distVal = NumberParser.ParseFlexibleDouble(distText);
         if (distVal is null or <= 0) return;
@@ -267,7 +270,8 @@ public partial class TripsPage : ContentPage
         var trip = new TripEntry
         {
             VehicleId = v.Id,
-            Title = title.Trim(),
+            StartPlace = startPlace.Trim(),
+            EndPlace = endPlace.Trim(),
             Category = "Personal",
             StartedAtUtc = DateTime.UtcNow,
             EndedAtUtc = DateTime.UtcNow,
