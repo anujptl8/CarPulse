@@ -155,4 +155,87 @@ public class TripIntegrationTests
         Assert.Single(round.ParkedLocations);
         Assert.Single(round.TripTracks);
     }
+
+    [Fact]
+    public void ClubTripSequence_MergesThreeShortErrandLegs_KeepsGapStopsOutOfIdle_AndSplits()
+    {
+        var t0 = new DateTime(2026, 12, 27, 4, 0, 0, DateTimeKind.Utc);
+        List<TripPoint> MakeLeg(DateTime start, double startLat, double dLat, int count)
+        {
+            var pts = new List<TripPoint>();
+            for (int i = 0; i < count; i++)
+                pts.Add(new TripPoint { TimestampUtc = start.AddSeconds(i * 10), Lat = startLat + dLat * i, Lon = 73.14, SpeedKmh = 22, AccuracyM = 6 });
+            return pts;
+        }
+
+        // Leg 1: Home -> Market (~2.2 km in 6 min)
+        var p1 = MakeLeg(t0, 19.650, 0.00055, 36);
+        // Leg 2: 30 min shopping gap, then halfway (~1.1 km)
+        var p2 = MakeLeg(p1[^1].TimestampUtc.AddMinutes(30), p1[^1].Lat, -0.00055, 19);
+        // Leg 3: 20 min stop, then home (~1.1 km)
+        var p3 = MakeLeg(p2[^1].TimestampUtc.AddMinutes(20), p2[^1].Lat, -0.00055, 19);
+
+        TripEntry BuildTrip(string id, List<TripPoint> pts, string sPlace, string ePlace)
+        {
+            var m = TripAnalyticsService.AnalyzeTrack(pts, 15);
+            var t = new TripEntry
+            {
+                Id = id, VehicleId = "v1", Title = $"{sPlace} → {ePlace}",
+                StartPlace = sPlace, EndPlace = ePlace,
+                StartedAtUtc = pts[0].TimestampUtc, EndedAtUtc = pts[^1].TimestampUtc,
+                StartLat = pts[0].Lat, StartLon = pts[0].Lon, EndLat = pts[^1].Lat, EndLon = pts[^1].Lon,
+                RecordedViaGps = true, Source = "AutoBT", LegCount = 1, LastLegDistanceKm = m.DistanceKm
+            };
+            TripAnalyticsService.ApplyMetricsToTrip(t, m);
+            return t;
+        }
+
+        var t1 = BuildTrip("t1", p1, "Wada", "Market");
+        var t2 = BuildTrip("t2", p2, "Market", "Shop");
+        var t3 = BuildTrip("t3", p3, "Shop", "Wada");
+
+        // Reject when gap exceeds limit
+        Assert.False(TripAnalyticsService.CanClubTrips(t1, t2, maxLegKm: 20, maxGapMinutes: 15, maxSpanMinutes: 240));
+        // Reject when leg exceeds limit
+        Assert.False(TripAnalyticsService.CanClubTrips(t1, t2, maxLegKm: 1.0, maxGapMinutes: 120, maxSpanMinutes: 240));
+
+        var (kept, deleted, merges, _) = TripAnalyticsService.ClubTripSequence([(t1, p1), (t2, p2), (t3, p3)], maxLegKm: 20, maxGapMinutes: 120, maxSpanMinutes: 240);
+        Assert.Single(kept);
+        Assert.Equal(2, deleted.Count);
+        Assert.Equal(2, merges);
+
+        var (merged, mergedPts) = kept[0];
+        Assert.Equal(3, merged.LegCount);
+        Assert.Equal("Wada", merged.StartPlace);
+        Assert.Equal("Wada", merged.EndPlace);
+        Assert.Contains("2 stops", merged.Title);
+        Assert.Equal(0, merged.IdleSeconds); // Shopping gaps must not count as engine idle!
+
+        var analyzed = TripAnalyticsService.AnalyzeTrack(mergedPts, stopThresholdMinutes: 2);
+        Assert.Equal(2, analyzed.Stops.Count);
+        Assert.All(analyzed.Stops, s => Assert.True(s.IsGapStop));
+
+        var (partA, partB) = TripAnalyticsService.SplitTrackAtStop(mergedPts, analyzed.Stops[0]);
+        Assert.True(partA.Count >= 2);
+        Assert.True(partB.Count >= 2);
+    }
+
+    [Fact]
+    public void AnalyzeTrack_RejectsSingleGpsSpeedSpikeAndCoarseFixes()
+    {
+        var t0 = new DateTime(2026, 12, 27, 6, 0, 0, DateTimeKind.Utc);
+        var pts = new List<TripPoint>();
+        double lat = 19.650;
+        for (int i = 0; i < 15; i++)
+        {
+            lat += 0.00011; // ~12m per 2s ≈ 22 km/h
+            pts.Add(new TripPoint { TimestampUtc = t0.AddSeconds(i * 2), Lat = lat, Lon = 73.14, SpeedKmh = 22, AccuracyM = 6 });
+        }
+        // Inject single-point GPS speed spike & coarse cell-tower jump
+        pts.Insert(7, new TripPoint { TimestampUtc = t0.AddSeconds(13), Lat = lat + 0.0004, Lon = 73.14, SpeedKmh = 105, AccuracyM = 6 });
+        pts.Insert(10, new TripPoint { TimestampUtc = t0.AddSeconds(19), Lat = lat + 0.002, Lon = 73.14, SpeedKmh = 160, AccuracyM = 65 });
+
+        var metrics = TripAnalyticsService.AnalyzeTrack(pts);
+        Assert.InRange(metrics.MaxSpeedKmh, 18, 25.5);
+    }
 }

@@ -9,6 +9,35 @@ namespace CarPulse.App.Views;
 [QueryProperty(nameof(StartUpdate), "startUpdate")]
 public partial class SettingsPage : ContentPage
 {
+    private static readonly (string Symbol, string Label)[] CurrencyOptions =
+    [
+        ("₹", "₹ INR"),
+        ("$", "$ USD"),
+        ("€", "€ EUR"),
+        ("£", "£ GBP"),
+        ("¥", "¥ JPY / CNY"),
+        ("A$", "A$ AUD"),
+        ("C$", "C$ CAD"),
+        ("CHF", "CHF"),
+        ("AED", "AED"),
+        ("SAR", "SAR"),
+        ("S$", "S$ SGD"),
+        ("NZ$", "NZ$ NZD"),
+        ("₩", "₩ KRW"),
+        ("R$", "R$ BRL"),
+        ("R", "R ZAR"),
+        ("₺", "₺ TRY"),
+        ("₱", "₱ PHP"),
+        ("฿", "฿ THB"),
+        ("Rp", "Rp IDR"),
+        ("RM", "RM MYR"),
+        ("₫", "₫ VND"),
+        ("kr", "kr SEK / NOK"),
+        ("zł", "zł PLN"),
+        ("₽", "₽ RUB"),
+        ("MX$", "MX$ MXN")
+    ];
+
     private readonly AppStateService _state;
     private readonly AppUpdateCoordinator _updater;
     private bool _loadingPrefs;
@@ -21,6 +50,7 @@ public partial class SettingsPage : ContentPage
         InitializeComponent();
         _state = state;
         _updater = updater;
+        CurrencyPicker.ItemsSource = CurrencyOptions.Select(c => c.Label).ToList();
     }
 
     protected override async void OnAppearing()
@@ -179,7 +209,8 @@ public partial class SettingsPage : ContentPage
         {
             var s = _state.Settings;
             OwnerEntry.Text = s.OwnerName;
-            CurrencyEntry.Text = s.CurrencySymbol;
+            var curIdx = Array.FindIndex(CurrencyOptions, c => string.Equals(c.Symbol, s.CurrencySymbol, StringComparison.OrdinalIgnoreCase));
+            CurrencyPicker.SelectedIndex = curIdx >= 0 ? curIdx : 0;
             DistPicker.SelectedIndex = (int)s.DistanceUnit;
             VolPicker.SelectedIndex = (int)s.VolumeUnit;
             EffPicker.SelectedIndex = (int)s.EfficiencyUnit;
@@ -216,7 +247,9 @@ public partial class SettingsPage : ContentPage
         var s = _state.Settings;
         var prevDistUnit = s.DistanceUnit;
         s.OwnerName = OwnerEntry.Text?.Trim() ?? string.Empty;
-        s.CurrencySymbol = string.IsNullOrWhiteSpace(CurrencyEntry.Text) ? "₹" : CurrencyEntry.Text.Trim();
+        s.CurrencySymbol = CurrencyPicker.SelectedIndex >= 0 && CurrencyPicker.SelectedIndex < CurrencyOptions.Length
+            ? CurrencyOptions[CurrencyPicker.SelectedIndex].Symbol
+            : "₹";
         if (NumberParser.ParseFlexibleDouble(RemKmEntry.Text) is > 0 and var rkm)
         {
             var prevRounded = Math.Round(UnitConverter.FromKm(s.ReminderDueSoonKm, prevDistUnit));

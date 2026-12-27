@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.8.2
+
+- **Currency dropdown:** Replaced the free-text Currency box in Settings with a dropdown of 25 major currency symbols.
+- **Club short trips together:** Added automatic trip clubbing for short back-to-back drives (defaults: up to 20 km per leg, 120 min gap between stops, 4 hr total span). Shopping/parked gaps appear on the Stops Timeline without inflating idle time, and you can split any clubbed trip or run "Club & Fix Existing Trips" in Trip Settings.
+- **Fixed inaccurate top speed:** Filtered out noisy GPS jumps, coarse cell-tower points, and single-point speed spikes so Top Speed matches your real driving speed.
+- **Better place names:** Switched place lookups to higher detail so towns like Wada appear properly instead of a nearby village, added editable Start/End places and a "Re-lookup Place Names" button on Trip Details, and used your Privacy Zone names (like Home/Work) privately inside the app.
+- **Turn-on GPS prompt:** If Location (GPS) is off when a drive starts, Car Pulse now prompts you (or sends a notification on Bluetooth connect) with a one-tap shortcut to Location Settings.
+
 ## v3.8.1
 
 - **Free maps without API key:** Switched Trips maps from Carto to free Esri World Street Map tiles (with automatic dark styling in dark mode), removing the API key prompt.

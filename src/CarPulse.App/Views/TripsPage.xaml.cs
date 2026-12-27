@@ -182,6 +182,8 @@ public partial class TripsPage : ContentPage
                 chips.Add(MakeChip("Passenger", Color.FromArgb("#7C3AED"), Colors.White));
             if (t.RecordedViaGps)
                 chips.Add(MakeChip(t.Source == "AutoBT" ? "Auto BT" : (t.Source == "GPX" ? "GPX" : "GPS"), chipBg, isDark ? Colors.White : Color.FromArgb("#0F172A")));
+            if (t.LegCount > 1)
+                chips.Add(MakeChip($"{t.LegCount} legs · {Math.Max(1, t.StopCount)} stop{(Math.Max(1, t.StopCount) == 1 ? "" : "s")}", Color.FromArgb("#0D9488"), Colors.White));
             if (!string.IsNullOrWhiteSpace(t.Category))
                 chips.Add(MakeChip(t.Category, chipBg, isDark ? Colors.White : Color.FromArgb("#0F172A")));
             foreach (var tag in (t.Tags ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(3))
@@ -221,6 +223,20 @@ public partial class TripsPage : ContentPage
             await DisplayAlertAsync("Location Needed", "Allow location access to record your trip route, distance, and speed.", "OK");
             return;
         }
+
+#if ANDROID
+        if (!Platforms.Android.TripRecordingService.IsLocationEnabled(Platform.AppContext))
+        {
+            var openLoc = await DisplayAlertAsync(
+                "GPS Is Turned Off",
+                "Turn on Location (GPS) so Car Pulse can record your route, speed, and distance.",
+                "Turn on GPS",
+                "Cancel");
+            if (openLoc)
+                Platforms.Android.TripRecordingService.OpenLocationSettings(Platform.AppContext);
+            return;
+        }
+#endif
 
         try { await Permissions.RequestAsync<Permissions.PostNotifications>(); } catch { }
 

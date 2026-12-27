@@ -41,7 +41,7 @@
                         <VerticalStackLayout Grid.Column="1" Spacing="4">
                             <Label Text="Currency" Style="{StaticResource MutedLabel}" />
                             <Border Style="{StaticResource InputBox}">
-                                <Entry x:Name="CurrencyEntry" Placeholder="₹" MaxLength="4" Unfocused="OnSettingEntryUnfocused" />
+                                <Picker x:Name="CurrencyPicker" SelectedIndexChanged="OnPreferenceChanged" />
                             </Border>
                         </VerticalStackLayout>
                     </Grid>

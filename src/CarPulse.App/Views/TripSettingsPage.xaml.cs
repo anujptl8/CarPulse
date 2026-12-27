@@ -21,6 +21,10 @@ public partial class TripSettingsPage : ContentPage
         _loading = true;
         var s = _state.Settings;
         StandstillEntry.Text = Math.Clamp(s.TripStandstillMinutes, 2, 120).ToString();
+        AutoClubSwitch.IsToggled = s.TripAutoClubEnabled;
+        ClubMaxLegEntry.Text = Math.Clamp(s.TripClubMaxLegKm, 1, 100).ToString("0.#");
+        ClubMaxGapEntry.Text = Math.Clamp(s.TripClubMaxGapMinutes, 5, 360).ToString();
+        ClubMaxSpanHrsEntry.Text = Math.Clamp(s.TripClubMaxSpanMinutes / 60.0, 0.5, 12).ToString("0.#");
         LookupPlacesSwitch.IsToggled = s.TripLookupPlaceNames;
         HidePrivacySwitch.IsToggled = s.TripHidePrivacyZonesInApp;
         _loading = false;
@@ -69,6 +73,7 @@ public partial class TripSettingsPage : ContentPage
     {
         if (_loading) return;
         var s = _state.Settings;
+        s.TripAutoClubEnabled = AutoClubSwitch.IsToggled;
         s.TripLookupPlaceNames = LookupPlacesSwitch.IsToggled;
         s.TripHidePrivacyZonesInApp = HidePrivacySwitch.IsToggled;
         _state.SaveSettings(s, scheduleNotifications: false, triggerSync: false, triggerAutoBackup: false);
@@ -79,10 +84,62 @@ public partial class TripSettingsPage : ContentPage
         var s = _state.Settings;
         if (int.TryParse(StandstillEntry.Text?.Trim(), out var mins))
             s.TripStandstillMinutes = Math.Clamp(mins, 2, 120);
+        s.TripAutoClubEnabled = AutoClubSwitch.IsToggled;
+        if (double.TryParse(ClubMaxLegEntry.Text?.Trim(), out var legKm))
+            s.TripClubMaxLegKm = Math.Clamp(legKm, 1, 100);
+        if (int.TryParse(ClubMaxGapEntry.Text?.Trim(), out var gapMin))
+            s.TripClubMaxGapMinutes = Math.Clamp(gapMin, 5, 360);
+        if (double.TryParse(ClubMaxSpanHrsEntry.Text?.Trim(), out var spanHrs))
+            s.TripClubMaxSpanMinutes = (int)Math.Clamp(Math.Round(spanHrs * 60), 30, 720);
         s.TripLookupPlaceNames = LookupPlacesSwitch.IsToggled;
         s.TripHidePrivacyZonesInApp = HidePrivacySwitch.IsToggled;
         _state.SaveSettings(s, scheduleNotifications: false, triggerSync: false, triggerAutoBackup: false);
         await DisplayAlertAsync("Saved", "Trip settings saved.", "OK");
+    }
+
+    private async void OnClubExistingClicked(object? sender, EventArgs e)
+    {
+        ClubExistingBtn.IsEnabled = false;
+        ClubExistingBtn.Text = "Processing…";
+        try
+        {
+            var s = _state.Settings;
+            if (double.TryParse(ClubMaxLegEntry.Text?.Trim(), out var legKm))
+                s.TripClubMaxLegKm = Math.Clamp(legKm, 1, 100);
+            if (int.TryParse(ClubMaxGapEntry.Text?.Trim(), out var gapMin))
+                s.TripClubMaxGapMinutes = Math.Clamp(gapMin, 5, 360);
+            if (double.TryParse(ClubMaxSpanHrsEntry.Text?.Trim(), out var spanHrs))
+                s.TripClubMaxSpanMinutes = (int)Math.Clamp(Math.Round(spanHrs * 60), 30, 720);
+            _state.SaveSettings(s, scheduleNotifications: false, triggerSync: false, triggerAutoBackup: false);
+
+            var allTrips = await _state.Database.GetAllTripsAsync();
+            var items = new List<(CarPulse.Core.Models.TripEntry Trip, List<TripPoint> Points)>();
+            foreach (var t in allTrips)
+            {
+                var pts = t.RecordedViaGps ? await _state.Database.GetTripTrackAsync(t.Id) : [];
+                items.Add((t, pts));
+            }
+
+            var (kept, deletedIds, mergeCount, recalcCount) = CarPulse.Core.Services.TripAnalyticsService.ClubTripSequence(
+                items, s.TripClubMaxLegKm, s.TripClubMaxGapMinutes, s.TripClubMaxSpanMinutes);
+
+            foreach (var (trip, pts) in kept)
+            {
+                await _state.Database.SaveTripAsync(trip);
+                if (pts.Count > 0)
+                    await _state.Database.SaveTripTrackAsync(trip.Id, trip.VehicleId, pts);
+            }
+            foreach (var id in deletedIds)
+                await _state.Database.DeleteTripAsync(id);
+
+            _state.NotifyDataChanged();
+            await DisplayAlertAsync("Done", $"Merged {mergeCount} trip(s) and cleaned speed/stats on {recalcCount} trip(s).", "OK");
+        }
+        finally
+        {
+            ClubExistingBtn.Text = "Club & Fix Existing Trips";
+            ClubExistingBtn.IsEnabled = true;
+        }
     }
 
     private async void OnAddZoneHereClicked(object? sender, EventArgs e)

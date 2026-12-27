@@ -23,4 +23,8 @@ public sealed class AppSettings
     public bool TripLookupPlaceNames { get; set; } = true;
     public bool TripHidePrivacyZonesInApp { get; set; }
     public int TripStandstillMinutes { get; set; } = 15;
+    public bool TripAutoClubEnabled { get; set; } = true;
+    public double TripClubMaxLegKm { get; set; } = 20;
+    public int TripClubMaxGapMinutes { get; set; } = 120;
+    public int TripClubMaxSpanMinutes { get; set; } = 240;
 }

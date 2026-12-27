@@ -19,6 +19,7 @@ public sealed class TripStop
     public DateTime DepartedAtUtc { get; set; }
     public double DurationMinutes { get; set; }
     public string Label { get; set; } = string.Empty;
+    public bool IsGapStop { get; set; }
 }
 
 public enum TripEventKind

@@ -71,7 +71,10 @@
             <!-- Stops Timeline -->
             <Border x:Name="TimelineCard" Style="{StaticResource Card}" IsVisible="False">
                 <VerticalStackLayout Spacing="6">
-                    <Label Text="Stops Timeline" Style="{StaticResource SectionTitle}" FontSize="13.5" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Stops Timeline" Style="{StaticResource SectionTitle}" FontSize="13.5" VerticalOptions="Center" />
+                        <Button x:Name="SplitBtn" Grid.Column="1" Text="Split at Stop" Style="{StaticResource SecondaryButton}" FontSize="11" Padding="10,4" MinimumHeightRequest="32" IsVisible="False" Clicked="OnSplitAtStopClicked" />
+                    </Grid>
                     <VerticalStackLayout x:Name="StopsStack" Spacing="4" />
                 </VerticalStackLayout>
             </Border>
@@ -83,6 +86,15 @@
                     <Border Style="{StaticResource InputBox}">
                         <Entry x:Name="TitleEntry" Placeholder="Trip title" />
                     </Border>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputBox}">
+                            <Entry x:Name="StartPlaceEntry" Placeholder="Start place" />
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputBox}">
+                            <Entry x:Name="EndPlaceEntry" Placeholder="End place" />
+                        </Border>
+                    </Grid>
+                    <Button x:Name="RefreshPlacesBtn" Text="Re-lookup Place Names" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="36" Clicked="OnRefreshPlacesClicked" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Border Style="{StaticResource InputBox}">
                             <Picker x:Name="VehiclePicker" Title="Vehicle" />

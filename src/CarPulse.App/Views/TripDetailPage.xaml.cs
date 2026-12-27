@@ -14,6 +14,7 @@ public partial class TripDetailPage : ContentPage
     private List<TripPoint> _displayPoints = [];
     private List<Vehicle> _vehicles = [];
     private List<PrivacyZone> _privacyZones = [];
+    private List<TripStop> _currentStops = [];
     private TripProfileDrawable _speedDrawable = new();
     private TripProfileDrawable _elevDrawable = new();
     private bool _loaded;
@@ -59,7 +60,10 @@ public partial class TripDetailPage : ContentPage
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
         var dUnit = _state.Settings.DistanceUnit;
         var dLabel = UnitConverter.DistanceLabel(dUnit);
-        var metrics = TripAnalyticsService.AnalyzeTrack(_displayPoints);
+        var metrics = TripAnalyticsService.AnalyzeTrack(_displayPoints, stopThresholdMinutes: _trip.LegCount > 1 ? 2 : 15);
+        _currentStops = metrics.Stops;
+        if (_displayPoints.Count >= 2 && _trip.RecordedViaGps)
+            TripAnalyticsService.ApplyMetricsToTrip(_trip, metrics);
 
         DistLabel.Text = $"{UnitConverter.FromKm(_trip.DistanceKm, dUnit):0.##} {dLabel}";
         var tot = _trip.TotalSeconds > 0 ? TripAnalyticsService.FormatDuration(_trip.TotalSeconds) : "—";
@@ -123,6 +127,7 @@ public partial class TripDetailPage : ContentPage
         // Stops Timeline
         StopsStack.Children.Clear();
         TimelineCard.IsVisible = true;
+        SplitBtn.IsVisible = _trip.RecordedViaGps && _currentStops.Count > 0 && _points.Count >= 4;
         var startLbl = string.IsNullOrWhiteSpace(_trip.StartPlace) ? "Start" : _trip.StartPlace;
         StopsStack.Children.Add(new Label { Text = $"● {_trip.StartedAtUtc.ToLocalTime():HH:mm}  {startLbl}", FontSize = 12.5 });
         foreach (var s in metrics.Stops)
@@ -135,6 +140,8 @@ public partial class TripDetailPage : ContentPage
 
         // Edit form
         TitleEntry.Text = _trip.Title;
+        StartPlaceEntry.Text = _trip.StartPlace;
+        EndPlaceEntry.Text = _trip.EndPlace;
         var vIdx = _vehicles.FindIndex(v => v.Id == _trip.VehicleId);
         if (vIdx >= 0) VehiclePicker.SelectedIndex = vIdx;
         var cats = CategoryPicker.ItemsSource as IList<string> ?? [];
@@ -187,6 +194,8 @@ public partial class TripDetailPage : ContentPage
     {
         if (_trip == null) return;
         _trip.Title = TitleEntry.Text?.Trim() ?? _trip.Title;
+        _trip.StartPlace = StartPlaceEntry.Text?.Trim() ?? string.Empty;
+        _trip.EndPlace = EndPlaceEntry.Text?.Trim() ?? string.Empty;
         if (VehiclePicker.SelectedIndex >= 0 && VehiclePicker.SelectedIndex < _vehicles.Count)
             _trip.VehicleId = _vehicles[VehiclePicker.SelectedIndex].Id;
         _trip.Category = CategoryPicker.SelectedItem?.ToString() ?? "Personal";
@@ -196,6 +205,97 @@ public partial class TripDetailPage : ContentPage
         await _state.Database.SaveTripAsync(_trip);
         _state.NotifyDataChanged();
         await DisplayAlertAsync("Saved", "Trip details updated.", "OK");
+    }
+
+    private async void OnRefreshPlacesClicked(object? sender, EventArgs e)
+    {
+        if (_trip == null) return;
+        var sLat = _trip.StartLat ?? (_points.Count > 0 ? _points[0].Lat : null);
+        var sLon = _trip.StartLon ?? (_points.Count > 0 ? _points[0].Lon : null);
+        var eLat = _trip.EndLat ?? (_points.Count > 0 ? _points[^1].Lat : null);
+        var eLon = _trip.EndLon ?? (_points.Count > 0 ? _points[^1].Lon : null);
+        if (!sLat.HasValue || !sLon.HasValue)
+        {
+            await DisplayAlertAsync("No Coordinates", "This trip has no GPS coordinates to look up.", "OK");
+            return;
+        }
+
+        RefreshPlacesBtn.IsEnabled = false;
+        RefreshPlacesBtn.Text = "Looking up…";
+        try
+        {
+            var start = await PlaceLookupService.ResolveFriendlyPlaceAsync(sLat.Value, sLon.Value, _privacyZones, true);
+            var end = eLat.HasValue && eLon.HasValue
+                ? await PlaceLookupService.ResolveFriendlyPlaceAsync(eLat.Value, eLon.Value, _privacyZones, true)
+                : string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(start)) { _trip.StartPlace = start; StartPlaceEntry.Text = start; }
+            if (!string.IsNullOrWhiteSpace(end)) { _trip.EndPlace = end; EndPlaceEntry.Text = end; }
+            await _state.Database.SaveTripAsync(_trip);
+            _state.NotifyDataChanged();
+            await DisplayAlertAsync("Places Updated", $"Start: {_trip.StartPlace}\nEnd: {_trip.EndPlace}", "OK");
+        }
+        finally
+        {
+            RefreshPlacesBtn.Text = "Re-lookup Place Names";
+            RefreshPlacesBtn.IsEnabled = true;
+        }
+    }
+
+    private async void OnSplitAtStopClicked(object? sender, EventArgs e)
+    {
+        if (_trip == null || _currentStops.Count == 0 || _points.Count < 4) return;
+        var labels = _currentStops.Select(s => $"{s.ArrivedAtUtc.ToLocalTime():HH:mm}–{s.DepartedAtUtc.ToLocalTime():HH:mm} ({s.Label})").ToArray();
+        var picked = await DisplayActionSheetAsync("Split Trip at Stop", "Cancel", null, labels);
+        if (string.IsNullOrWhiteSpace(picked) || picked == "Cancel") return;
+        var idx = Array.IndexOf(labels, picked);
+        if (idx < 0 || idx >= _currentStops.Count) return;
+
+        var (firstPts, secondPts) = TripAnalyticsService.SplitTrackAtStop(_points, _currentStops[idx]);
+        if (firstPts.Count < 2 || secondPts.Count < 2)
+        {
+            await DisplayAlertAsync("Cannot Split", "Not enough GPS points on both sides of that stop.", "OK");
+            return;
+        }
+
+        var m1 = TripAnalyticsService.AnalyzeTrack(firstPts, stopThresholdMinutes: 15);
+        var m2 = TripAnalyticsService.AnalyzeTrack(secondPts, stopThresholdMinutes: 15);
+
+        _trip.EndedAtUtc = firstPts[^1].TimestampUtc;
+        _trip.EndLat = firstPts[^1].Lat;
+        _trip.EndLon = firstPts[^1].Lon;
+        _trip.LegCount = 1;
+        _trip.LastLegDistanceKm = m1.DistanceKm;
+        TripAnalyticsService.ApplyMetricsToTrip(_trip, m1);
+
+        var secondTrip = new TripEntry
+        {
+            VehicleId = _trip.VehicleId,
+            Title = $"Drive · {secondPts[0].TimestampUtc.ToLocalTime():dd MMM HH:mm}",
+            Category = _trip.Category,
+            Tags = _trip.Tags,
+            IsPassenger = _trip.IsPassenger,
+            StartedAtUtc = secondPts[0].TimestampUtc,
+            EndedAtUtc = secondPts[^1].TimestampUtc,
+            StartLat = secondPts[0].Lat,
+            StartLon = secondPts[0].Lon,
+            EndLat = secondPts[^1].Lat,
+            EndLon = secondPts[^1].Lon,
+            EndPlace = _trip.EndPlace,
+            LegCount = 1,
+            LastLegDistanceKm = m2.DistanceKm,
+            RecordedViaGps = true,
+            Source = _trip.Source
+        };
+        TripAnalyticsService.ApplyMetricsToTrip(secondTrip, m2);
+
+        await _state.Database.SaveTripAsync(_trip);
+        await _state.Database.SaveTripTrackAsync(_trip.Id, _trip.VehicleId, firstPts);
+        await _state.Database.SaveTripAsync(secondTrip);
+        await _state.Database.SaveTripTrackAsync(secondTrip.Id, secondTrip.VehicleId, secondPts);
+        _state.NotifyDataChanged();
+        await DisplayAlertAsync("Split Complete", "Trip was split into two separate entries.", "OK");
+        await Shell.Current.GoToAsync("..");
     }
 
     private async void OnExportGpxClicked(object? sender, EventArgs e)

@@ -41,10 +41,13 @@ public static class TripAnalyticsService
             .OrderBy(p => p.TimestampUtc)
             .ToList();
 
+        if (sorted.Count == 0) return [];
+
         var cleaned = new List<TripPoint>(sorted.Count);
         foreach (var p in sorted)
         {
-            if (p.AccuracyM is > 85) continue;
+            // Drop coarse cell/Wi-Fi fixes that cause wild speed & distance jumps.
+            if (p.AccuracyM is > 40) continue;
             if (cleaned.Count > 0)
             {
                 var prev = cleaned[^1];
@@ -52,11 +55,17 @@ public static class TripAnalyticsService
                 if (dt <= 0.1) continue;
                 var dist = HaversineMeters(prev.Lat, prev.Lon, p.Lat, p.Lon);
                 var impliedKmh = (dist / dt) * 3.6;
-                // Drop extreme GPS teleport glitches.
-                if (impliedKmh > 260 && dist > 150) continue;
+                // Drop GPS teleport glitches and short-window jumps.
+                if (impliedKmh > 180 && dist > 40) continue;
+                if (dt <= 4.0 && dist > 15 && impliedKmh > 120) continue;
             }
             cleaned.Add(p);
         }
+
+        // If every single point was coarse (> 40m), keep the least-coarse subset instead of wiping the track.
+        if (cleaned.Count == 0)
+            return sorted.Where(p => (p.AccuracyM ?? 0) <= 85).ToList();
+
         return cleaned;
     }
 
@@ -67,13 +76,7 @@ public static class TripAnalyticsService
     {
         var points = CleanPoints(rawPoints);
         var metrics = new TripSummaryMetrics();
-        if (points.Count == 0)
-        {
-            metrics.SpeedBands = CreateEmptyBands();
-            return metrics;
-        }
-
-        if (points.Count == 1)
+        if (points.Count < 2)
         {
             metrics.SpeedBands = CreateEmptyBands();
             return metrics;
@@ -103,7 +106,9 @@ public static class TripAnalyticsService
         int stopAnchorIdx = 0;
         DateTime stopStartUtc = points[0].TimestampUtc;
         bool inStationary = false;
-        double prevSpeedKmh = Math.Max(0, points[0].SpeedKmh);
+        double prevSpeedKmh = Math.Clamp(points[0].SpeedKmh, 0, 200);
+        double rawPrev2 = prevSpeedKmh;
+        double rawPrev1 = prevSpeedKmh;
         DateTime lastBrakeUtc = DateTime.MinValue;
         DateTime lastAccelUtc = DateTime.MinValue;
 
@@ -115,20 +120,87 @@ public static class TripAnalyticsService
             if (dt <= 0) continue;
 
             var segDistM = HaversineMeters(prev.Lat, prev.Lon, cur.Lat, cur.Lon);
-            var gpsSpd = cur.SpeedKmh > 0.1 ? cur.SpeedKmh : (segDistM / dt) * 3.6;
+
+            // Detect parked gap stops between clubbed legs (do NOT count as idling or speed jump).
+            if (dt >= 120)
+            {
+                if (segDistM <= 500)
+                {
+                    if (inStationary)
+                    {
+                        inStationary = false;
+                    }
+                    var gapMin = dt / 60.0;
+                    if (gapMin >= Math.Min(2.0, stopThresholdMinutes))
+                    {
+                        metrics.Stops.Add(new TripStop
+                        {
+                            Lat = prev.Lat,
+                            Lon = prev.Lon,
+                            ArrivedAtUtc = prev.TimestampUtc,
+                            DepartedAtUtc = cur.TimestampUtc,
+                            DurationMinutes = Math.Round(gapMin, 1),
+                            Label = $"Parked ({Math.Round(gapMin):0} min)",
+                            IsGapStop = true
+                        });
+                    }
+                }
+                else
+                {
+                    totalDistM += segDistM;
+                }
+                stopAnchorIdx = i;
+                prevSpeedKmh = Math.Clamp(cur.SpeedKmh, 0, 200);
+                rawPrev2 = prevSpeedKmh;
+                rawPrev1 = prevSpeedKmh;
+                lastElev = cur.AltitudeM ?? lastElev;
+                continue;
+            }
+
+            // Prefer hardware Doppler speed when present; only fall back to distance/time for clean fixes.
+            var acc = cur.AccuracyM ?? 10.0;
+            double gpsSpd;
+            if (cur.SpeedKmh > 0.1)
+            {
+                gpsSpd = cur.SpeedKmh;
+            }
+            else if (dt >= 1.0 && segDistM >= Math.Max(8.0, acc * 1.1))
+            {
+                gpsSpd = (segDistM / dt) * 3.6;
+            }
+            else
+            {
+                gpsSpd = 0;
+            }
+
             // Clamp stationary drift smaller than GPS accuracy noise.
-            var minNoiseM = Math.Max(3.0, (cur.AccuracyM ?? 8.0) * 0.45);
+            var minNoiseM = Math.Max(3.5, acc * 0.5);
             if (gpsSpd < idleSpeedKmh && segDistM < minNoiseM)
             {
                 segDistM = 0;
                 gpsSpd = 0;
             }
-            if (gpsSpd > 240) gpsSpd = prevSpeedKmh;
+            if (gpsSpd > 200) gpsSpd = prevSpeedKmh;
 
-            var smoothedSpeed = prevSpeedKmh * 0.25 + gpsSpd * 0.75;
-            if (gpsSpd < idleSpeedKmh) smoothedSpeed = gpsSpd;
+            // Enforce physical acceleration limits (+0.65g accel, -1.1g braking) to kill single-fix spikes.
+            if (dt is >= 0.5 and <= 15.0)
+            {
+                var maxUpKmh = 6.4 * 3.6 * dt;   // ~23 km/h per second
+                var maxDownKmh = 10.8 * 3.6 * dt; // ~39 km/h per second
+                if (gpsSpd > prevSpeedKmh + maxUpKmh)
+                    gpsSpd = prevSpeedKmh + maxUpKmh;
+                else if (gpsSpd < prevSpeedKmh - maxDownKmh)
+                    gpsSpd = prevSpeedKmh - maxDownKmh;
+            }
 
-            var clampedDt = Math.Min(dt, 180); // Avoid giant gaps skewing moving time.
+            // 3-sample median filter rejects isolated spike points before top-speed tracking.
+            var medianSpd = Median3(rawPrev2, rawPrev1, gpsSpd);
+            rawPrev2 = rawPrev1;
+            rawPrev1 = gpsSpd;
+
+            var smoothedSpeed = gpsSpd < idleSpeedKmh ? gpsSpd : (prevSpeedKmh * 0.35 + medianSpd * 0.65);
+
+            var clampedDt = Math.Min(dt, 60);
             var segKm = segDistM / 1000.0;
             totalDistM += segDistM;
 
@@ -144,7 +216,8 @@ public static class TripAnalyticsService
                 idleSec += clampedDt;
             }
 
-            if (smoothedSpeed > maxSpeed) maxSpeed = smoothedSpeed;
+            // Use median-filtered speed so one bad fix cannot inflate Top Speed.
+            if (medianSpd > maxSpeed) maxSpeed = medianSpd;
 
             int bandIdx = smoothedSpeed < idleSpeedKmh ? 0
                 : smoothedSpeed < 30 ? 1
@@ -276,6 +349,7 @@ public static class TripAnalyticsService
         metrics.ElevationGainM = Math.Round(elevGain, 0);
         metrics.ElevationLossM = Math.Round(elevLoss, 0);
 
+        // Fluidity ignores parked gap stops between legs (only counts in-drive moving vs idling).
         var movingRatio = (movingSec + idleSec) > 0 ? movingSec / (movingSec + idleSec) : 0;
         var eventPenalty = distKm > 0.5
             ? Math.Min(35, (metrics.Events.Count / Math.Max(1.0, distKm)) * 18.0)
@@ -294,6 +368,214 @@ public static class TripAnalyticsService
         }).ToList();
 
         return metrics;
+    }
+
+    private static double Median3(double a, double b, double c)
+    {
+        if (a > b) (a, b) = (b, a);
+        if (b > c) (b, c) = (c, b);
+        if (a > b) (a, b) = (b, a);
+        return b;
+    }
+
+    public static bool CanClubTrips(
+        TripEntry earlier,
+        TripEntry later,
+        double maxLegKm = 20,
+        int maxGapMinutes = 120,
+        int maxSpanMinutes = 240,
+        double maxAnchorDistanceM = 500)
+    {
+        if (!earlier.RecordedViaGps || !later.RecordedViaGps) return false;
+        if (!string.Equals(earlier.VehicleId, later.VehicleId, StringComparison.OrdinalIgnoreCase)) return false;
+        if (earlier.IsPassenger != later.IsPassenger) return false;
+
+        var earlierEnd = earlier.EndedAtUtc ?? earlier.StartedAtUtc;
+        var laterEnd = later.EndedAtUtc ?? later.StartedAtUtc;
+        var gapMin = (later.StartedAtUtc - earlierEnd).TotalMinutes;
+        if (gapMin < -2 || gapMin > maxGapMinutes) return false;
+
+        var spanMin = (laterEnd - earlier.StartedAtUtc).TotalMinutes;
+        if (spanMin > maxSpanMinutes) return false;
+
+        var earlierLastLeg = earlier.LastLegDistanceKm > 0 ? earlier.LastLegDistanceKm : earlier.DistanceKm;
+        if (earlierLastLeg > maxLegKm || later.DistanceKm > maxLegKm) return false;
+
+        if (earlier.EndLat.HasValue && earlier.EndLon.HasValue && later.StartLat.HasValue && later.StartLon.HasValue)
+        {
+            if (HaversineMeters(earlier.EndLat.Value, earlier.EndLon.Value, later.StartLat.Value, later.StartLon.Value) > maxAnchorDistanceM)
+                return false;
+        }
+
+        return true;
+    }
+
+    public static (TripEntry Merged, List<TripPoint> Points) MergeTwoTrips(
+        TripEntry earlier,
+        IReadOnlyList<TripPoint> earlierPts,
+        TripEntry later,
+        IReadOnlyList<TripPoint> laterPts)
+    {
+        var combined = CleanPoints([.. earlierPts, .. laterPts]);
+        var metrics = AnalyzeTrack(combined, stopThresholdMinutes: 2);
+        var legs = Math.Max(1, earlier.LegCount) + Math.Max(1, later.LegCount);
+        var stopCount = Math.Max(metrics.Stops.Count, legs - 1);
+
+        var startShort = ShortPlace(earlier.StartPlace);
+        var endShort = ShortPlace(later.EndPlace);
+        var autoTitle = IsAutoGeneratedTitle(earlier.Title);
+        var stopWord = stopCount == 1 ? "1 stop" : $"{stopCount} stops";
+        var title = autoTitle
+            ? (!string.IsNullOrWhiteSpace(startShort) && !string.IsNullOrWhiteSpace(endShort)
+                ? $"{startShort} → {endShort} ({stopWord})"
+                : $"Errand · {earlier.StartedAtUtc.ToLocalTime():dd MMM HH:mm} ({stopWord})")
+            : earlier.Title;
+
+        var mergedNotes = string.Join("\n", new[] { earlier.Notes, later.Notes }
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Distinct(StringComparer.OrdinalIgnoreCase));
+
+        double? fuelCost = null;
+        if (earlier.EstimatedFuelCost.HasValue || later.EstimatedFuelCost.HasValue)
+            fuelCost = Math.Round((earlier.EstimatedFuelCost ?? 0) + (later.EstimatedFuelCost ?? 0), 0);
+
+        var merged = new TripEntry
+        {
+            Id = earlier.Id,
+            VehicleId = earlier.VehicleId,
+            Title = title,
+            Category = earlier.Category,
+            Tags = earlier.Tags,
+            IsPassenger = earlier.IsPassenger,
+            StartPlace = earlier.StartPlace,
+            EndPlace = later.EndPlace,
+            StartedAtUtc = combined.Count > 0 ? combined[0].TimestampUtc : earlier.StartedAtUtc,
+            EndedAtUtc = combined.Count > 0 ? combined[^1].TimestampUtc : (later.EndedAtUtc ?? later.StartedAtUtc),
+            StartOdometerKm = earlier.StartOdometerKm,
+            EndOdometerKm = later.EndOdometerKm ?? earlier.EndOdometerKm,
+            DistanceKm = metrics.DistanceKm > 0 ? metrics.DistanceKm : Math.Round(earlier.DistanceKm + later.DistanceKm, 2),
+            EstimatedFuelCost = fuelCost,
+            TotalSeconds = metrics.TotalSeconds,
+            MovingSeconds = metrics.MovingSeconds,
+            IdleSeconds = metrics.IdleSeconds,
+            AvgSpeedKmh = metrics.AvgSpeedKmh,
+            CruisingSpeedKmh = metrics.CruisingSpeedKmh,
+            MaxSpeedKmh = metrics.MaxSpeedKmh,
+            ElevationGainM = metrics.ElevationGainM,
+            ElevationLossM = metrics.ElevationLossM,
+            HardBrakes = metrics.Events.Count(e => e.Kind == TripEventKind.HardBrake),
+            HardAccels = metrics.Events.Count(e => e.Kind == TripEventKind.HardAccel),
+            StopCount = stopCount,
+            LegCount = legs,
+            LastLegDistanceKm = later.LastLegDistanceKm > 0 ? later.LastLegDistanceKm : later.DistanceKm,
+            FluidityScore = metrics.FluidityScore,
+            StartLat = earlier.StartLat ?? (combined.Count > 0 ? combined[0].Lat : null),
+            StartLon = earlier.StartLon ?? (combined.Count > 0 ? combined[0].Lon : null),
+            EndLat = later.EndLat ?? (combined.Count > 0 ? combined[^1].Lat : null),
+            EndLon = later.EndLon ?? (combined.Count > 0 ? combined[^1].Lon : null),
+            RecordedViaGps = true,
+            Source = earlier.Source,
+            Notes = mergedNotes,
+            CreatedAtUtc = earlier.CreatedAtUtc
+        };
+
+        return (merged, combined);
+    }
+
+    public static (List<TripPoint> FirstPart, List<TripPoint> SecondPart) SplitTrackAtStop(
+        IReadOnlyList<TripPoint> points,
+        TripStop stop)
+    {
+        var first = points.Where(p => p.TimestampUtc <= stop.ArrivedAtUtc).ToList();
+        var second = points.Where(p => p.TimestampUtc >= stop.DepartedAtUtc).ToList();
+        if (first.Count == 0 || second.Count == 0)
+        {
+            var mid = stop.ArrivedAtUtc + TimeSpan.FromTicks((stop.DepartedAtUtc - stop.ArrivedAtUtc).Ticks / 2);
+            first = points.Where(p => p.TimestampUtc <= mid).ToList();
+            second = points.Where(p => p.TimestampUtc > mid).ToList();
+        }
+        return (first, second);
+    }
+
+    public static void ApplyMetricsToTrip(TripEntry trip, TripSummaryMetrics metrics)
+    {
+        if (metrics.DistanceKm > 0) trip.DistanceKm = metrics.DistanceKm;
+        trip.TotalSeconds = metrics.TotalSeconds;
+        trip.MovingSeconds = metrics.MovingSeconds;
+        trip.IdleSeconds = metrics.IdleSeconds;
+        trip.AvgSpeedKmh = metrics.AvgSpeedKmh;
+        trip.CruisingSpeedKmh = metrics.CruisingSpeedKmh;
+        trip.MaxSpeedKmh = metrics.MaxSpeedKmh;
+        trip.ElevationGainM = metrics.ElevationGainM;
+        trip.ElevationLossM = metrics.ElevationLossM;
+        trip.HardBrakes = metrics.Events.Count(e => e.Kind == TripEventKind.HardBrake);
+        trip.HardAccels = metrics.Events.Count(e => e.Kind == TripEventKind.HardAccel);
+        trip.StopCount = metrics.Stops.Count;
+        trip.FluidityScore = metrics.FluidityScore;
+    }
+
+    public static (List<(TripEntry Trip, List<TripPoint> Points)> Kept, List<string> DeletedIds, int MergeCount, int RecalcCount) ClubTripSequence(
+        IEnumerable<(TripEntry Trip, List<TripPoint> Points)> input,
+        double maxLegKm = 20,
+        int maxGapMinutes = 120,
+        int maxSpanMinutes = 240)
+    {
+        var sorted = input
+            .OrderBy(x => x.Trip.VehicleId)
+            .ThenBy(x => x.Trip.StartedAtUtc)
+            .ToList();
+
+        var kept = new List<(TripEntry Trip, List<TripPoint> Points)>();
+        var deletedIds = new List<string>();
+        int merges = 0;
+        int recalcs = 0;
+
+        foreach (var item in sorted)
+        {
+            var curTrip = item.Trip;
+            var curPts = item.Points;
+
+            // Recalculate single GPS trips with the spike-proof filter before checking clubbing.
+            if (curTrip.RecordedViaGps && curPts.Count >= 2)
+            {
+                var cleaned = CleanPoints(curPts);
+                var m = AnalyzeTrack(cleaned, stopThresholdMinutes: 2);
+                if (Math.Abs(m.MaxSpeedKmh - curTrip.MaxSpeedKmh) > 0.5 ||
+                    Math.Abs(m.DistanceKm - curTrip.DistanceKm) > 0.05 ||
+                    m.FluidityScore != curTrip.FluidityScore)
+                    recalcs++;
+                ApplyMetricsToTrip(curTrip, m);
+                curPts = cleaned;
+            }
+
+            if (kept.Count > 0 && CanClubTrips(kept[^1].Trip, curTrip, maxLegKm, maxGapMinutes, maxSpanMinutes))
+            {
+                var (merged, mergedPts) = MergeTwoTrips(kept[^1].Trip, kept[^1].Points, curTrip, curPts);
+                kept[^1] = (merged, mergedPts);
+                deletedIds.Add(curTrip.Id);
+                merges++;
+            }
+            else
+            {
+                kept.Add((curTrip, curPts));
+            }
+        }
+
+        return (kept, deletedIds, merges, recalcs);
+    }
+
+    private static string ShortPlace(string? p)
+    {
+        if (string.IsNullOrWhiteSpace(p)) return string.Empty;
+        return p.Split(',')[0].Trim();
+    }
+
+    private static bool IsAutoGeneratedTitle(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return true;
+        return title.Contains(" → ", StringComparison.Ordinal) ||
+               title.StartsWith("Drive ·", StringComparison.OrdinalIgnoreCase) ||
+               title.StartsWith("Errand ·", StringComparison.OrdinalIgnoreCase);
     }
 
     private static List<TripSpeedBand> CreateEmptyBands() =>

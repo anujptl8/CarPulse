@@ -33,6 +33,10 @@ public sealed class SettingsStore
     internal const string KeyTripLookupPlaceNames = "cp_trip_lookup_places";
     internal const string KeyTripHidePrivacyInApp = "cp_trip_hide_privacy_app";
     internal const string KeyTripStandstillMin = "cp_trip_standstill_min";
+    internal const string KeyTripAutoClub = "cp_trip_auto_club";
+    internal const string KeyTripClubMaxLegKm = "cp_trip_club_max_leg_km";
+    internal const string KeyTripClubMaxGapMin = "cp_trip_club_max_gap_min";
+    internal const string KeyTripClubMaxSpanMin = "cp_trip_club_max_span_min";
 
     public AppSettings Load() => new()
     {
@@ -56,7 +60,11 @@ public sealed class SettingsStore
         LastAutoBackupText = Preferences.Default.Get(KeyLastAutoBackup, string.Empty),
         TripLookupPlaceNames = Preferences.Default.Get(KeyTripLookupPlaceNames, true),
         TripHidePrivacyZonesInApp = Preferences.Default.Get(KeyTripHidePrivacyInApp, false),
-        TripStandstillMinutes = Preferences.Default.Get(KeyTripStandstillMin, 15)
+        TripStandstillMinutes = Preferences.Default.Get(KeyTripStandstillMin, 15),
+        TripAutoClubEnabled = Preferences.Default.Get(KeyTripAutoClub, true),
+        TripClubMaxLegKm = Preferences.Default.Get(KeyTripClubMaxLegKm, 20.0),
+        TripClubMaxGapMinutes = Preferences.Default.Get(KeyTripClubMaxGapMin, 120),
+        TripClubMaxSpanMinutes = Preferences.Default.Get(KeyTripClubMaxSpanMin, 240)
     };
 
     public void Save(AppSettings s)
@@ -82,6 +90,10 @@ public sealed class SettingsStore
         Preferences.Default.Set(KeyTripLookupPlaceNames, s.TripLookupPlaceNames);
         Preferences.Default.Set(KeyTripHidePrivacyInApp, s.TripHidePrivacyZonesInApp);
         Preferences.Default.Set(KeyTripStandstillMin, Math.Clamp(s.TripStandstillMinutes, 2, 120));
+        Preferences.Default.Set(KeyTripAutoClub, s.TripAutoClubEnabled);
+        Preferences.Default.Set(KeyTripClubMaxLegKm, Math.Clamp(s.TripClubMaxLegKm, 1, 100));
+        Preferences.Default.Set(KeyTripClubMaxGapMin, Math.Clamp(s.TripClubMaxGapMinutes, 5, 360));
+        Preferences.Default.Set(KeyTripClubMaxSpanMin, Math.Clamp(s.TripClubMaxSpanMinutes, 30, 720));
     }
 
     public void SaveLastAutoBackup(string text) =>

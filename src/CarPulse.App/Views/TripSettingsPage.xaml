@@ -27,6 +27,40 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- Short Trip Clubbing -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Clubbing Short Trips" Style="{StaticResource SectionTitle}" />
+                    <Label Text="Automatically combines short errands (like market stops) into one trip with a Stops Timeline."
+                           Style="{StaticResource MutedLabel}" FontSize="12" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Auto-club short nearby trips" VerticalOptions="Center" FontSize="13" />
+                        <Switch x:Name="AutoClubSwitch" Grid.Column="1" Toggled="OnPrefsChanged" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Max leg (km)" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="ClubMaxLegEntry" Keyboard="Numeric" Text="20" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2">
+                            <Label Text="Max gap (min)" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="ClubMaxGapEntry" Keyboard="Numeric" Text="120" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2" Spacing="2">
+                            <Label Text="Max span (hrs)" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="ClubMaxSpanHrsEntry" Keyboard="Numeric" Text="4" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Button x:Name="ClubExistingBtn" Text="Club &amp; Fix Existing Trips" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnClubExistingClicked" />
+                </VerticalStackLayout>
+            </Border>
+
             <!-- Privacy -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="10">

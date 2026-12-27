@@ -27,6 +27,8 @@ public sealed class TripEntry
     public int HardBrakes { get; set; }
     public int HardAccels { get; set; }
     public int StopCount { get; set; }
+    public int LegCount { get; set; } = 1;
+    public double LastLegDistanceKm { get; set; }
     public int FluidityScore { get; set; }
     public double? StartLat { get; set; }
     public double? StartLon { get; set; }

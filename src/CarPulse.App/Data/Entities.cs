@@ -293,6 +293,8 @@ public sealed class TripEntryRow
     public int HardBrakes { get; set; }
     public int HardAccels { get; set; }
     public int StopCount { get; set; }
+    public int LegCount { get; set; } = 1;
+    public double LastLegDistanceKm { get; set; }
     public int FluidityScore { get; set; }
     public double? StartLat { get; set; }
     public double? StartLon { get; set; }
@@ -315,7 +317,9 @@ public sealed class TripEntryRow
         TotalSeconds = TotalSeconds, MovingSeconds = MovingSeconds, IdleSeconds = IdleSeconds,
         AvgSpeedKmh = AvgSpeedKmh, CruisingSpeedKmh = CruisingSpeedKmh, MaxSpeedKmh = MaxSpeedKmh,
         ElevationGainM = ElevationGainM, ElevationLossM = ElevationLossM,
-        HardBrakes = HardBrakes, HardAccels = HardAccels, StopCount = StopCount, FluidityScore = FluidityScore,
+        HardBrakes = HardBrakes, HardAccels = HardAccels, StopCount = StopCount,
+        LegCount = LegCount > 0 ? LegCount : 1, LastLegDistanceKm = LastLegDistanceKm,
+        FluidityScore = FluidityScore,
         StartLat = StartLat, StartLon = StartLon, EndLat = EndLat, EndLon = EndLon,
         RecordedViaGps = RecordedViaGps, Source = string.IsNullOrWhiteSpace(Source) ? "Manual" : Source,
         Notes = Notes, CreatedAtUtc = VehicleRow.AsUtc(CreatedAtUtc)
@@ -332,7 +336,9 @@ public sealed class TripEntryRow
         TotalSeconds = t.TotalSeconds, MovingSeconds = t.MovingSeconds, IdleSeconds = t.IdleSeconds,
         AvgSpeedKmh = t.AvgSpeedKmh, CruisingSpeedKmh = t.CruisingSpeedKmh, MaxSpeedKmh = t.MaxSpeedKmh,
         ElevationGainM = t.ElevationGainM, ElevationLossM = t.ElevationLossM,
-        HardBrakes = t.HardBrakes, HardAccels = t.HardAccels, StopCount = t.StopCount, FluidityScore = t.FluidityScore,
+        HardBrakes = t.HardBrakes, HardAccels = t.HardAccels, StopCount = t.StopCount,
+        LegCount = t.LegCount > 0 ? t.LegCount : 1, LastLegDistanceKm = t.LastLegDistanceKm,
+        FluidityScore = t.FluidityScore,
         StartLat = t.StartLat, StartLon = t.StartLon, EndLat = t.EndLat, EndLon = t.EndLon,
         RecordedViaGps = t.RecordedViaGps, Source = t.Source,
         Notes = t.Notes, CreatedAtUtc = t.CreatedAtUtc

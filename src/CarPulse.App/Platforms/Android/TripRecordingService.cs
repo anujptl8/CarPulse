@@ -38,6 +38,7 @@ public sealed class TripRecordingService : Service, ILocationListener
     private int _standstillMin = 15;
     private DateTime _startedAtUtc = DateTime.UtcNow;
     private DateTime _lastMovingUtc = DateTime.UtcNow;
+    private DateTime _lastGpsFixUtc = DateTime.MinValue;
     private double _distanceKm;
     private double _lastSpeedKmh;
     private double _lastAccuracyM;
@@ -50,8 +51,55 @@ public sealed class TripRecordingService : Service, ILocationListener
         ContextCompat.CheckSelfPermission(ctx, Manifest.Permission.AccessFineLocation) == Permission.Granted ||
         ContextCompat.CheckSelfPermission(ctx, Manifest.Permission.AccessCoarseLocation) == Permission.Granted;
 
+    public static bool IsLocationEnabled(Context ctx)
+    {
+        try
+        {
+            var lm = ctx.GetSystemService(LocationService) as LocationManager;
+            return lm?.IsLocationEnabled == true;
+        }
+        catch { return false; }
+    }
+
+    public static void OpenLocationSettings(Context ctx)
+    {
+        try
+        {
+            var i = new Intent(global::Android.Provider.Settings.ActionLocationSourceSettings);
+            i.SetFlags(ActivityFlags.NewTask);
+            ctx.StartActivity(i);
+        }
+        catch { }
+    }
+
+    public static void PostGpsOffNotification(Context ctx, string vehicleName)
+    {
+        EnsureChannel(ctx);
+        var locIntent = new Intent(global::Android.Provider.Settings.ActionLocationSourceSettings);
+        locIntent.SetFlags(ActivityFlags.NewTask);
+        var flags = PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable;
+        var pi = PendingIntent.GetActivity(ctx, 4202, locIntent, flags);
+
+        var notif = new NotificationCompat.Builder(ctx, ChannelId)
+            .SetSmallIcon(Resource.Mipmap.appicon)
+            .SetContentTitle($"Connected to {vehicleName} — GPS is off")
+            .SetContentText("Tap to turn on Location so Car Pulse can record this drive.")
+            .SetAutoCancel(true)
+            .SetContentIntent(pi)
+            .Build();
+
+        if (notif != null)
+            NotificationManagerCompat.From(ctx).Notify(MissedStartNotificationId, notif);
+    }
+
     public static void Start(Context ctx, string vehicleId, string vehicleName, string source, int standstillMin)
     {
+        if (!IsLocationEnabled(ctx))
+        {
+            PostGpsOffNotification(ctx, vehicleName);
+            return;
+        }
+
         var intent = new Intent(ctx, typeof(TripRecordingService));
         intent.SetAction(ActionStart);
         intent.PutExtra(ExtraVehicleId, vehicleId);
@@ -137,6 +185,7 @@ public sealed class TripRecordingService : Service, ILocationListener
             _standstillMin = Math.Clamp(intent?.GetIntExtra(ExtraStandstillMin, 15) ?? 15, 2, 120);
             _startedAtUtc = DateTime.UtcNow;
             _lastMovingUtc = _startedAtUtc;
+            _lastGpsFixUtc = DateTime.MinValue;
             _distanceKm = 0;
             _lastSpeedKmh = 0;
             _lastAccuracyM = 0;
@@ -204,10 +253,27 @@ public sealed class TripRecordingService : Service, ILocationListener
     public void OnLocationChanged(global::Android.Locations.Location location)
     {
         if (!_isRecording) return;
-        var acc = location.HasAccuracy ? location.Accuracy : 20f;
-        if (acc > 70f) return;
+        var nowUtc = DateTime.UtcNow;
+        var isGps = string.Equals(location.Provider, LocationManager.GpsProvider, StringComparison.OrdinalIgnoreCase);
+        if (isGps)
+        {
+            _lastGpsFixUtc = nowUtc;
+        }
+        else if ((nowUtc - _lastGpsFixUtc).TotalSeconds < 12)
+        {
+            // Skip coarse cell/Wi-Fi fixes while satellite GPS is locked.
+            return;
+        }
 
-        var spdKmh = location.HasSpeed ? Math.Max(0, location.Speed * 3.6) : 0;
+        var acc = location.HasAccuracy ? location.Accuracy : 25f;
+        lock (_ptsLock)
+        {
+            var maxAcc = _points.Count == 0 ? 50f : 35f;
+            if (acc > maxAcc) return;
+        }
+
+        var hasHwSpeed = location.HasSpeed && location.Speed >= 0;
+        var spdKmh = hasHwSpeed ? Math.Max(0, location.Speed * 3.6) : 0;
         var pt = new TripPoint
         {
             TimestampUtc = DateTimeOffset.FromUnixTimeMilliseconds(location.Time > 0 ? location.Time : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).UtcDateTime,
@@ -228,17 +294,21 @@ public sealed class TripRecordingService : Service, ILocationListener
                 var d = TripAnalyticsService.HaversineMeters(prev.Lat, prev.Lon, pt.Lat, pt.Lon);
                 var dt = (pt.TimestampUtc - prev.TimestampUtc).TotalSeconds;
                 if (d < 2 && dt < 10) return;
-                if (dt > 0 && spdKmh < 0.1)
-                    pt.SpeedKmh = Math.Round((d / dt) * 3.6, 1);
-                if (pt.SpeedKmh >= 2.0 || d >= Math.Max(8, acc * 0.6))
+                if (!hasHwSpeed && dt >= 1.0 && acc <= 18f && d >= Math.Max(8, acc * 1.2))
+                {
+                    var implied = (d / dt) * 3.6;
+                    if (implied <= 180)
+                        pt.SpeedKmh = Math.Round(implied, 1);
+                }
+                if (pt.SpeedKmh >= 2.0 || d >= Math.Max(8, acc * 0.8))
                 {
                     _distanceKm += d / 1000.0;
-                    _lastMovingUtc = DateTime.UtcNow;
+                    _lastMovingUtc = nowUtc;
                 }
             }
             else
             {
-                _lastMovingUtc = DateTime.UtcNow;
+                _lastMovingUtc = nowUtc;
             }
             _points.Add(pt);
             count = _points.Count;
@@ -313,8 +383,8 @@ public sealed class TripRecordingService : Service, ILocationListener
                         vId = (await state.EnsureActiveVehicleAsync()).Id;
 
                     var zones = await state.Database.GetPrivacyZonesAsync();
-                    var startPlace = await PlaceLookupService.ReverseGeocodeSafeAsync(cleaned[0].Lat, cleaned[0].Lon, zones, state.Settings.TripLookupPlaceNames);
-                    var endPlace = await PlaceLookupService.ReverseGeocodeSafeAsync(cleaned[^1].Lat, cleaned[^1].Lon, zones, state.Settings.TripLookupPlaceNames);
+                    var startPlace = await PlaceLookupService.ResolveFriendlyPlaceAsync(cleaned[0].Lat, cleaned[0].Lon, zones, state.Settings.TripLookupPlaceNames);
+                    var endPlace = await PlaceLookupService.ResolveFriendlyPlaceAsync(cleaned[^1].Lat, cleaned[^1].Lon, zones, state.Settings.TripLookupPlaceNames);
 
                     var fuelEntries = await state.Database.GetFuelEntriesAsync(vId);
                     double? estCost = null;
@@ -351,6 +421,8 @@ public sealed class TripRecordingService : Service, ILocationListener
                         HardBrakes = metrics.Events.Count(e => e.Kind == TripEventKind.HardBrake),
                         HardAccels = metrics.Events.Count(e => e.Kind == TripEventKind.HardAccel),
                         StopCount = metrics.Stops.Count,
+                        LegCount = 1,
+                        LastLegDistanceKm = metrics.DistanceKm,
                         FluidityScore = metrics.FluidityScore,
                         StartLat = cleaned[0].Lat,
                         StartLon = cleaned[0].Lon,
@@ -360,15 +432,43 @@ public sealed class TripRecordingService : Service, ILocationListener
                         Source = _source
                     };
 
-                    await state.Database.SaveTripAsync(trip);
-                    await state.Database.SaveTripTrackAsync(trip.Id, vId, cleaned);
+                    var savedId = trip.Id;
+                    if (state.Settings.TripAutoClubEnabled)
+                    {
+                        var recentTrips = await state.Database.GetTripsAsync(vId);
+                        var prevTrip = recentTrips.FirstOrDefault();
+                        if (prevTrip != null && TripAnalyticsService.CanClubTrips(
+                                prevTrip,
+                                trip,
+                                state.Settings.TripClubMaxLegKm,
+                                state.Settings.TripClubMaxGapMinutes,
+                                state.Settings.TripClubMaxSpanMinutes))
+                        {
+                            var prevPts = await state.Database.GetTripTrackAsync(prevTrip.Id);
+                            var (merged, mergedPts) = TripAnalyticsService.MergeTwoTrips(prevTrip, prevPts, trip, cleaned);
+                            await state.Database.SaveTripAsync(merged);
+                            await state.Database.SaveTripTrackAsync(merged.Id, vId, mergedPts);
+                            savedId = merged.Id;
+                        }
+                        else
+                        {
+                            await state.Database.SaveTripAsync(trip);
+                            await state.Database.SaveTripTrackAsync(trip.Id, vId, cleaned);
+                        }
+                    }
+                    else
+                    {
+                        await state.Database.SaveTripAsync(trip);
+                        await state.Database.SaveTripTrackAsync(trip.Id, vId, cleaned);
+                    }
+
                     await state.Database.SaveParkedLocationAsync(new ParkedLocation
                     {
                         VehicleId = vId,
                         Lat = cleaned[^1].Lat,
                         Lon = cleaned[^1].Lon,
                         ParkedAtUtc = cleaned[^1].TimestampUtc,
-                        TripId = trip.Id,
+                        TripId = savedId,
                         PlaceLabel = endPlace
                     });
                     state.NotifyDataChanged();
