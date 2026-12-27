@@ -145,6 +145,7 @@ public class TripIntegrationTests
             SchemaVersion = 3,
             Vehicles = [new Vehicle { Name = "Brezza", AutoRecordOnBluetooth = true, BluetoothDeviceAddress = "AA:BB:CC:DD:EE:FF", BluetoothDeviceName = "Car BT" }],
             PrivacyZones = [new PrivacyZone { Name = "Home", Lat = 18.5, Lon = 73.8, RadiusMeters = 250 }],
+            SavedPlaces = [new SavedPlace { Name = "Viveknagar", Lat = 19.654, Lon = 73.138, RadiusMeters = 150 }],
             ParkedLocations = [new ParkedLocation { VehicleId = "v1", Lat = 18.52, Lon = 73.85, PlaceLabel = "Office" }],
             TripTracks = [new TripTrackBackup { TripId = "t1", Points = [new TripPoint { Lat = 18.5, Lon = 73.8, TimestampUtc = DateTime.UtcNow }] }]
         };
@@ -152,8 +153,27 @@ public class TripIntegrationTests
         Assert.True(round.Vehicles[0].AutoRecordOnBluetooth);
         Assert.Equal("Car BT", round.Vehicles[0].BluetoothDeviceName);
         Assert.Single(round.PrivacyZones);
+        Assert.Single(round.SavedPlaces);
+        Assert.Equal("Viveknagar", round.SavedPlaces[0].Name);
+        Assert.Equal(150, round.SavedPlaces[0].RadiusMeters);
         Assert.Single(round.ParkedLocations);
         Assert.Single(round.TripTracks);
+    }
+
+    [Fact]
+    public void TripTitle_KeepsFullerLabelWhenShortNamesMatchAndShortensDistinctNames()
+    {
+        var sameVillage = new TripEntry { StartPlace = "Sapane, Wada", EndPlace = "Sapane, Wada" };
+        Assert.Equal("Sapane, Wada → Sapane, Wada", sameVillage.Title);
+
+        var sameShortDiffArea = new TripEntry { StartPlace = "Sapane, Wada", EndPlace = "Sapane, Palghar" };
+        Assert.Equal("Sapane, Wada → Sapane, Palghar", sameShortDiffArea.Title);
+
+        var distinctPlaces = new TripEntry { StartPlace = "Viveknagar, Wada", EndPlace = "Khandeshwari Naka, Wada" };
+        Assert.Equal("Viveknagar → Khandeshwari Naka", distinctPlaces.Title);
+
+        var bareSame = new TripEntry { StartPlace = "Wada", EndPlace = "Wada" };
+        Assert.Equal("Wada → Wada", bareSame.Title);
     }
 
     [Fact]

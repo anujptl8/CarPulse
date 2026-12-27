@@ -17,6 +17,8 @@ public partial class TripsPage : ContentPage
     private Vehicle? _activeVehicle;
     private bool _showAllVehicles;
     private bool _liveMapLoaded;
+    private readonly HashSet<string> _placeBackfillAttempted = new(StringComparer.OrdinalIgnoreCase);
+    private bool _backfillRunning;
 
     public TripsPage(AppStateService state, TripRecorderManager recorder)
     {
@@ -30,6 +32,9 @@ public partial class TripsPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        var recovered = await _recorder.RecoverInterruptedTripAsync(_state);
+        if (recovered != null)
+            await DisplayAlertAsync("Trip Recovered", $"Recovered your interrupted drive ({recovered.DistanceKm:0.##} km).", "OK");
         await LoadAsync();
         RenderLiveState(_recorder.Current);
     }
@@ -53,6 +58,54 @@ public partial class TripsPage : ContentPage
         _parked = await _state.Database.GetParkedLocationAsync(_activeVehicle.Id);
         RenderParkedCard();
         RenderTrips();
+        _ = BackfillMissingPlacesAsync();
+    }
+
+    private async Task BackfillMissingPlacesAsync()
+    {
+        if (_backfillRunning || !_state.Settings.TripLookupPlaceNames) return;
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet) return;
+
+        var pending = _allTrips
+            .Where(t => t.RecordedViaGps &&
+                        (string.IsNullOrWhiteSpace(t.StartPlace) || string.IsNullOrWhiteSpace(t.EndPlace)) &&
+                        (t.StartLat.HasValue || t.EndLat.HasValue) &&
+                        !_placeBackfillAttempted.Contains(t.Id))
+            .Take(5)
+            .ToList();
+        if (pending.Count == 0) return;
+
+        _backfillRunning = true;
+        try
+        {
+            var zones = await _state.Database.GetPrivacyZonesAsync();
+            var savedPlaces = await _state.Database.GetSavedPlacesAsync();
+            var anyUpdated = false;
+            foreach (var t in pending)
+            {
+                _placeBackfillAttempted.Add(t.Id);
+                var changed = false;
+                if (string.IsNullOrWhiteSpace(t.StartPlace) && t.StartLat.HasValue && t.StartLon.HasValue)
+                {
+                    var s = await PlaceLookupService.ResolveFriendlyPlaceAsync(t.StartLat.Value, t.StartLon.Value, zones, true, savedPlaces);
+                    if (!string.IsNullOrWhiteSpace(s)) { t.StartPlace = s; changed = true; }
+                }
+                if (string.IsNullOrWhiteSpace(t.EndPlace) && t.EndLat.HasValue && t.EndLon.HasValue)
+                {
+                    var e = await PlaceLookupService.ResolveFriendlyPlaceAsync(t.EndLat.Value, t.EndLon.Value, zones, true, savedPlaces);
+                    if (!string.IsNullOrWhiteSpace(e)) { t.EndPlace = e; changed = true; }
+                }
+                if (changed)
+                {
+                    await _state.Database.SaveTripAsync(t);
+                    anyUpdated = true;
+                }
+            }
+            if (anyUpdated)
+                MainThread.BeginInvokeOnMainThread(RenderTrips);
+        }
+        catch { }
+        finally { _backfillRunning = false; }
     }
 
     private void RenderParkedCard()
@@ -228,9 +281,9 @@ public partial class TripsPage : ContentPage
         if (!Platforms.Android.TripRecordingService.IsLocationEnabled(Platform.AppContext))
         {
             var openLoc = await DisplayAlertAsync(
-                "GPS Is Turned Off",
-                "Turn on Location (GPS) so Car Pulse can record your route, speed, and distance.",
-                "Turn on GPS",
+                "Turn on Location",
+                "Turn on Location to start a trip.",
+                "Turn On",
                 "Cancel");
             if (openLoc)
                 Platforms.Android.TripRecordingService.OpenLocationSettings(Platform.AppContext);

@@ -18,6 +18,7 @@ namespace CarPulse.App;
 public class MainActivity : MauiAppCompatActivity
 {
     public static MainActivity? Current { get; private set; }
+    public static bool IsInForeground { get; private set; }
     private static DateTime? _lastPausedUtc;
     private static string? _pendingDeepLinkRoute;
 
@@ -60,6 +61,7 @@ public class MainActivity : MauiAppCompatActivity
     protected override void OnResume()
     {
         Current = this;
+        IsInForeground = true;
         base.OnResume();
 
         // Re-lock only if App Lock is enabled, device can still authenticate, and app was backgrounded > 60s.
@@ -81,6 +83,7 @@ public class MainActivity : MauiAppCompatActivity
 
     protected override void OnPause()
     {
+        IsInForeground = false;
         _lastPausedUtc = DateTime.UtcNow;
         base.OnPause();
     }

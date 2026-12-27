@@ -6,17 +6,22 @@ public partial class App : Application
 {
     private readonly AppStateService _state;
     private readonly AppUpdateCoordinator _updater;
+    private readonly TripRecorderManager _recorder;
     private static Window? _mainWindow;
     private static AppShell? _shell;
     private static bool _isPrompting;
+    private bool _gpsDialogOpen;
+    private PendingGpsPrompt? _awaitingGpsReturn;
 
     public static bool IsLocked => _mainWindow?.Page is LockPage;
 
-    public App(AppStateService state, AppUpdateCoordinator updater)
+    public App(AppStateService state, AppUpdateCoordinator updater, TripRecorderManager recorder)
     {
         InitializeComponent();
         _state = state;
         _updater = updater;
+        _recorder = recorder;
+        _recorder.GpsRequired += OnGpsRequired;
         AppStateService.ApplyTheme(_state.Settings.ThemeMode);
     }
 
@@ -41,8 +46,60 @@ public partial class App : Application
     private void OnWindowResumed(object? sender, EventArgs e)
     {
         if (IsLocked) return;
+        if (_awaitingGpsReturn is { } pending &&
+            Platforms.Android.TripRecordingService.IsLocationEnabled(Platform.AppContext))
+        {
+            _awaitingGpsReturn = null;
+            _recorder.StartRecording(pending.VehicleId, pending.VehicleName, "AutoBT", pending.StandstillMinutes);
+        }
+        else if (_recorder.PendingGps != null)
+        {
+            _ = ShowGpsDialogIfNeededAsync();
+        }
         _ = WaitAndPromptUpdateAsync();
     }
+
+    private void OnGpsRequired(PendingGpsPrompt prompt)
+    {
+        if (IsLocked || !MainActivity.IsInForeground) return;
+        _ = ShowGpsDialogIfNeededAsync();
+    }
+
+    private Task ShowGpsDialogIfNeededAsync() => MainThread.InvokeOnMainThreadAsync(async () =>
+    {
+        if (_gpsDialogOpen || IsLocked) return;
+        var pending = _recorder.ConsumePendingGps();
+        if (pending == null) return;
+        if (Platforms.Android.TripRecordingService.IsLocationEnabled(Platform.AppContext))
+        {
+            _recorder.StartRecording(pending.VehicleId, pending.VehicleName, "AutoBT", pending.StandstillMinutes);
+            return;
+        }
+
+        _gpsDialogOpen = true;
+        try
+        {
+            for (int i = 0; i < 20 && Shell.Current?.CurrentPage == null; i++)
+                await Task.Delay(150);
+            var page = Shell.Current?.CurrentPage;
+            if (page == null) return;
+
+            var turnOn = await page.DisplayAlertAsync(
+                "Turn on Location",
+                "Turn on Location to start a trip.",
+                "Turn On",
+                "Cancel");
+            if (turnOn)
+            {
+                _awaitingGpsReturn = pending;
+                Platforms.Android.TripRecordingService.OpenLocationSettings(Platform.AppContext);
+            }
+        }
+        finally
+        {
+            _gpsDialogOpen = false;
+        }
+    });
 
     private void OnUnlocked()
     {
@@ -78,7 +135,11 @@ public partial class App : Application
             }
             var page = Shell.Current?.CurrentPage;
             if (page != null && !IsLocked)
+            {
+                if (_recorder.PendingGps != null)
+                    await ShowGpsDialogIfNeededAsync();
                 await _updater.MaybeShowPopupAsync(page);
+            }
         }
         catch { }
     });

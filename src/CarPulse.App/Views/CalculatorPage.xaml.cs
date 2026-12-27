@@ -12,6 +12,10 @@ public partial class CalculatorPage : ContentPage
     private double? _lastPriceDisp;
     private double? _avgKmPerL;
     private bool _initialized;
+    private bool _syncing;
+
+    private double _step1 = 10, _step2 = 1, _step3 = 0.5;
+    private string _unit1 = "", _unit2 = "", _unit3 = "";
 
     public CalculatorPage(AppStateService state)
     {
@@ -44,17 +48,13 @@ public partial class CalculatorPage : ContentPage
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
         var activeBg = isDark ? Color.FromArgb("#00D4B6") : Color.FromArgb("#0F766E");
         var activeFg = isDark ? Color.FromArgb("#041E1D") : Colors.White;
-        var idleBg = isDark ? Color.FromArgb("#243550") : Color.FromArgb("#DCE6F4");
-        var idleBorder = isDark ? Color.FromArgb("#4A658A") : Color.FromArgb("#8BA0BE");
-        var idleFg = isDark ? Color.FromArgb("#F1F5F9") : Color.FromArgb("#0B1324");
 
         foreach (var (btn, m) in new[] { (BtnTripCost, 0), (BtnRange, 1), (BtnQuickEff, 2) })
         {
             var sel = _mode == m;
-            btn.BackgroundColor = sel ? activeBg : idleBg;
-            btn.TextColor = sel ? activeFg : idleFg;
-            btn.BorderColor = sel ? activeBg : idleBorder;
-            btn.BorderWidth = 1;
+            btn.BackgroundColor = sel ? activeBg : Colors.Transparent;
+            btn.TextColor = sel ? activeFg : (isDark ? Color.FromArgb("#CBD5E1") : Color.FromArgb("#334155"));
+            btn.BorderWidth = 0;
         }
 
         var s = _state.Settings;
@@ -64,41 +64,95 @@ public partial class CalculatorPage : ContentPage
         var cur = s.CurrencySymbol;
         var effDisp = UnitConverter.ConvertEfficiencyFromKmPerLiter(_avgKmPerL, s.EfficiencyUnit);
 
-        if (_mode == 0)
+        _syncing = true;
+        try
         {
-            Field1Label.Text = $"Distance ({dLabel})";
-            Field2Label.Text = $"Price / {vLabel} ({cur})";
-            Field3Label.Text = $"Consumption ({eLabel})";
-            Field1Entry.Text = "100";
-            Field2Entry.Text = _lastPriceDisp.HasValue ? _lastPriceDisp.Value.ToString("0.##", CultureInfo.InvariantCulture) : "";
-            Field3Entry.Text = effDisp.HasValue ? effDisp.Value.ToString("0.##", CultureInfo.InvariantCulture) : "";
-            ResultTitleLabel.Text = "ESTIMATED TRIP COST";
-            PrefillHint.Text = _avgKmPerL.HasValue
-                ? "Pre-filled from your latest fuel price and average consumption."
-                : "Pre-filled where data exists. Log more fills for automatic averages.";
+            if (_mode == 0)
+            {
+                var defDist = 100.0;
+                var defPrice = _lastPriceDisp ?? 100.0;
+                var defEff = effDisp ?? 15.0;
+                _step1 = 10; _step2 = 1; _step3 = 0.5;
+                _unit1 = dLabel; _unit2 = $"{cur}/{vLabel}"; _unit3 = eLabel;
+
+                Field1Label.Text = $"Distance ({dLabel})";
+                Field2Label.Text = $"Price / {vLabel} ({cur})";
+                Field3Label.Text = $"Consumption ({eLabel})";
+                ConfigureSlider(Field1Slider, 5, 1000, defDist);
+                ConfigureSlider(Field2Slider, 20, Math.Max(200, Math.Ceiling(defPrice * 1.5)), defPrice);
+                ConfigureSlider(Field3Slider, 2, Math.Max(40, Math.Ceiling(defEff * 1.5)), defEff);
+
+                Field1Entry.Text = defDist.ToString("0.#", CultureInfo.InvariantCulture);
+                Field2Entry.Text = defPrice.ToString("0.##", CultureInfo.InvariantCulture);
+                Field3Entry.Text = defEff.ToString("0.##", CultureInfo.InvariantCulture);
+
+                ResultTitleLabel.Text = "ESTIMATED TRIP COST";
+                SubMetric1Label.Text = "FUEL NEEDED";
+                SubMetric2Label.Text = $"COST / {dLabel.ToUpperInvariant()}";
+                PrefillHint.Text = _avgKmPerL.HasValue
+                    ? "Drag sliders, tap −/+, or type. Pre-filled from your latest fuel price and average mileage."
+                    : "Drag sliders, tap −/+, or type. Log more fills for automatic averages.";
+            }
+            else if (_mode == 1)
+            {
+                var defBudget = 1000.0;
+                var defPrice = _lastPriceDisp ?? 100.0;
+                var defEff = effDisp ?? 15.0;
+                _step1 = 100; _step2 = 1; _step3 = 0.5;
+                _unit1 = cur; _unit2 = $"{cur}/{vLabel}"; _unit3 = eLabel;
+
+                Field1Label.Text = $"Fuel Budget ({cur})";
+                Field2Label.Text = $"Price / {vLabel} ({cur})";
+                Field3Label.Text = $"Consumption ({eLabel})";
+                ConfigureSlider(Field1Slider, 100, 10000, defBudget);
+                ConfigureSlider(Field2Slider, 20, Math.Max(200, Math.Ceiling(defPrice * 1.5)), defPrice);
+                ConfigureSlider(Field3Slider, 2, Math.Max(40, Math.Ceiling(defEff * 1.5)), defEff);
+
+                Field1Entry.Text = defBudget.ToString("0", CultureInfo.InvariantCulture);
+                Field2Entry.Text = defPrice.ToString("0.##", CultureInfo.InvariantCulture);
+                Field3Entry.Text = defEff.ToString("0.##", CultureInfo.InvariantCulture);
+
+                ResultTitleLabel.Text = "ESTIMATED DRIVING RANGE";
+                SubMetric1Label.Text = "FUEL BOUGHT";
+                SubMetric2Label.Text = $"PRICE / {vLabel.ToUpperInvariant()}";
+                PrefillHint.Text = "Shows how far your budget takes you at your average efficiency.";
+            }
+            else
+            {
+                var defDist = 400.0;
+                var defFuel = 25.0;
+                var defPrice = _lastPriceDisp ?? 100.0;
+                _step1 = 10; _step2 = 1; _step3 = 1;
+                _unit1 = dLabel; _unit2 = vLabel; _unit3 = $"{cur}/{vLabel}";
+
+                Field1Label.Text = $"Distance Driven ({dLabel})";
+                Field2Label.Text = $"Fuel Used ({vLabel})";
+                Field3Label.Text = $"Price / {vLabel} ({cur}, optional)";
+                ConfigureSlider(Field1Slider, 10, 1200, defDist);
+                ConfigureSlider(Field2Slider, 1, 100, defFuel);
+                ConfigureSlider(Field3Slider, 20, Math.Max(200, Math.Ceiling(defPrice * 1.5)), defPrice);
+
+                Field1Entry.Text = defDist.ToString("0.#", CultureInfo.InvariantCulture);
+                Field2Entry.Text = defFuel.ToString("0.#", CultureInfo.InvariantCulture);
+                Field3Entry.Text = defPrice.ToString("0.##", CultureInfo.InvariantCulture);
+
+                ResultTitleLabel.Text = "CALCULATED EFFICIENCY";
+                SubMetric1Label.Text = "ALT UNIT";
+                SubMetric2Label.Text = $"COST / {dLabel.ToUpperInvariant()}";
+                PrefillHint.Text = "Quick check without adding a fuel log.";
+            }
         }
-        else if (_mode == 1)
+        finally
         {
-            Field1Label.Text = $"Fuel Budget ({cur})";
-            Field2Label.Text = $"Price / {vLabel} ({cur})";
-            Field3Label.Text = $"Consumption ({eLabel})";
-            Field1Entry.Text = "1000";
-            Field2Entry.Text = _lastPriceDisp.HasValue ? _lastPriceDisp.Value.ToString("0.##", CultureInfo.InvariantCulture) : "";
-            Field3Entry.Text = effDisp.HasValue ? effDisp.Value.ToString("0.##", CultureInfo.InvariantCulture) : "";
-            ResultTitleLabel.Text = "ESTIMATED DRIVING RANGE";
-            PrefillHint.Text = "Shows how far your budget will take you at your average efficiency.";
+            _syncing = false;
         }
-        else
-        {
-            Field1Label.Text = $"Distance Driven ({dLabel})";
-            Field2Label.Text = $"Fuel Used ({vLabel})";
-            Field3Label.Text = $"Price / {vLabel} ({cur}, optional)";
-            Field1Entry.Text = "400";
-            Field2Entry.Text = "25";
-            Field3Entry.Text = _lastPriceDisp.HasValue ? _lastPriceDisp.Value.ToString("0.##", CultureInfo.InvariantCulture) : "";
-            ResultTitleLabel.Text = "CALCULATED EFFICIENCY";
-            PrefillHint.Text = "Quick check without adding a fuel entry.";
-        }
+    }
+
+    private static void ConfigureSlider(Slider slider, double min, double max, double val)
+    {
+        slider.Minimum = min;
+        slider.Maximum = max;
+        slider.Value = Math.Clamp(val, min, max);
     }
 
     private void Calculate()
@@ -111,12 +165,17 @@ public partial class CalculatorPage : ContentPage
         var f2 = ParseOpt(Field2Entry.Text);
         var f3 = ParseOpt(Field3Entry.Text);
 
+        Field1ValueBadge.Text = f1.HasValue ? $"{f1.Value:0.##} {_unit1}" : "—";
+        Field2ValueBadge.Text = f2.HasValue ? $"{f2.Value:0.##} {_unit2}" : "—";
+        Field3ValueBadge.Text = f3.HasValue ? $"{f3.Value:0.##} {_unit3}" : "—";
+
         if (_mode == 0)
         {
             if (f1 is not > 0 || f2 is not > 0 || f3 is not > 0)
             {
                 ResultMainLabel.Text = "—";
-                ResultSubLabel.Text = "Enter distance, price, and consumption";
+                SubMetric1Value.Text = "—";
+                SubMetric2Value.Text = "—";
                 return;
             }
             var distKm = UnitConverter.ToKm(f1.Value, s.DistanceUnit);
@@ -130,14 +189,16 @@ public partial class CalculatorPage : ContentPage
             var costPerDist = f1.Value > 0 ? cost / f1.Value : 0;
 
             ResultMainLabel.Text = $"{cur}{cost:N2}";
-            ResultSubLabel.Text = $"Fuel needed: {volDisp:0.00} {vLabel} · {cur}{costPerDist:0.00}/{dLabel}";
+            SubMetric1Value.Text = $"{volDisp:0.00} {vLabel}";
+            SubMetric2Value.Text = $"{cur}{costPerDist:0.00}/{dLabel}";
         }
         else if (_mode == 1)
         {
             if (f1 is not > 0 || f2 is not > 0 || f3 is not > 0)
             {
                 ResultMainLabel.Text = "—";
-                ResultSubLabel.Text = "Enter budget, price, and consumption";
+                SubMetric1Value.Text = "—";
+                SubMetric2Value.Text = "—";
                 return;
             }
             var pricePerL = UnitConverter.ConvertPricePerDisplayToLiter(f2.Value, s.VolumeUnit);
@@ -148,30 +209,26 @@ public partial class CalculatorPage : ContentPage
             var volDisp = UnitConverter.FromLiters(liters, s.VolumeUnit);
 
             ResultMainLabel.Text = $"{distDisp:N0} {dLabel}";
-            ResultSubLabel.Text = $"Buys {volDisp:0.00} {vLabel} at {cur}{f2.Value:0.##}/{vLabel}";
+            SubMetric1Value.Text = $"{volDisp:0.00} {vLabel}";
+            SubMetric2Value.Text = $"{cur}{f2.Value:0.##}/{vLabel}";
         }
         else
         {
             if (f1 is not > 0 || f2 is not > 0)
             {
                 ResultMainLabel.Text = "—";
-                ResultSubLabel.Text = "Enter distance and fuel used";
+                SubMetric1Value.Text = "—";
+                SubMetric2Value.Text = "—";
                 return;
             }
             var distKm = UnitConverter.ToKm(f1.Value, s.DistanceUnit);
             var liters = UnitConverter.ToLiters(f2.Value, s.VolumeUnit);
             var kmPerL = distKm / liters;
             ResultMainLabel.Text = UnitConverter.FormatEfficiency(kmPerL, s.EfficiencyUnit);
-            var alt = s.EfficiencyUnit == EfficiencyUnit.LitersPer100Km
+            SubMetric1Value.Text = s.EfficiencyUnit == EfficiencyUnit.LitersPer100Km
                 ? UnitConverter.FormatEfficiency(kmPerL, EfficiencyUnit.KmPerLiter)
                 : UnitConverter.FormatEfficiency(kmPerL, EfficiencyUnit.LitersPer100Km);
-            var sub = $"Also {alt}";
-            if (f3 is > 0)
-            {
-                var cost = f2.Value * f3.Value;
-                sub += $" · {cur}{cost / f1.Value:0.00}/{dLabel}";
-            }
-            ResultSubLabel.Text = sub;
+            SubMetric2Value.Text = f3 is > 0 ? $"{cur}{(f2.Value * f3.Value) / f1.Value:0.00}/{dLabel}" : "—";
         }
     }
 
@@ -193,7 +250,74 @@ public partial class CalculatorPage : ContentPage
         }
     }
 
-    private void OnInputChanged(object? sender, TextChangedEventArgs e) => Calculate();
+    private void OnResetDefaultsClicked(object? sender, EventArgs e)
+    {
+        ApplyModeUi();
+        Calculate();
+    }
+
+    private void OnStepClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button b || b.CommandParameter is not string p) return;
+        var parts = p.Split(',');
+        if (parts.Length != 2 || !int.TryParse(parts[0], out var field) || !int.TryParse(parts[1], out var dir)) return;
+
+        var (entry, slider, step) = field switch
+        {
+            1 => (Field1Entry, Field1Slider, _step1),
+            2 => (Field2Entry, Field2Slider, _step2),
+            _ => (Field3Entry, Field3Slider, _step3)
+        };
+        var cur = ParseOpt(entry.Text) ?? slider.Value;
+        var next = Math.Max(0.1, Math.Round((cur + dir * step) * 100.0) / 100.0);
+        if (next > slider.Maximum) slider.Maximum = Math.Ceiling(next * 1.2);
+        if (next < slider.Minimum) slider.Minimum = Math.Max(0, Math.Floor(next));
+
+        _syncing = true;
+        try
+        {
+            entry.Text = next.ToString("0.##", CultureInfo.InvariantCulture);
+            slider.Value = Math.Clamp(next, slider.Minimum, slider.Maximum);
+        }
+        finally { _syncing = false; }
+        Calculate();
+    }
+
+    private void OnSliderChanged(object? sender, ValueChangedEventArgs e)
+    {
+        if (_syncing || sender is not Slider slider) return;
+        var (entry, step) = ReferenceEquals(slider, Field1Slider)
+            ? (Field1Entry, _step1)
+            : ReferenceEquals(slider, Field2Slider)
+                ? (Field2Entry, _step2)
+                : (Field3Entry, _step3);
+
+        var snapped = step >= 1 ? Math.Round(e.NewValue / Math.Max(1, step >= 10 ? 5 : 1)) * Math.Max(1, step >= 10 ? 5 : 1) : Math.Round(e.NewValue * 2.0) / 2.0;
+        _syncing = true;
+        try { entry.Text = snapped.ToString("0.##", CultureInfo.InvariantCulture); }
+        finally { _syncing = false; }
+        Calculate();
+    }
+
+    private void OnInputChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (_syncing || sender is not Entry entry) return;
+        var val = ParseOpt(entry.Text);
+        if (val is > 0)
+        {
+            var slider = ReferenceEquals(entry, Field1Entry) ? Field1Slider
+                : ReferenceEquals(entry, Field2Entry) ? Field2Slider
+                : Field3Slider;
+            _syncing = true;
+            try
+            {
+                if (val.Value > slider.Maximum) slider.Maximum = Math.Ceiling(val.Value * 1.2);
+                slider.Value = Math.Clamp(val.Value, slider.Minimum, slider.Maximum);
+            }
+            finally { _syncing = false; }
+        }
+        Calculate();
+    }
 
     private static double? ParseOpt(string? text) => NumberParser.ParseFlexibleDouble(text);
 }

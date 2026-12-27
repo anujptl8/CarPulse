@@ -576,6 +576,19 @@ public sealed class PrivacyZoneRow
     public static PrivacyZoneRow FromDomain(PrivacyZone z) => new() { Id = z.Id, Name = z.Name, Lat = z.Lat, Lon = z.Lon, RadiusMeters = z.RadiusMeters };
 }
 
+[Table("saved_places")]
+public sealed class SavedPlaceRow
+{
+    [PrimaryKey] public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public double Lat { get; set; }
+    public double Lon { get; set; }
+    public double RadiusMeters { get; set; } = 150;
+
+    public SavedPlace ToDomain() => new() { Id = Id, Name = Name, Lat = Lat, Lon = Lon, RadiusMeters = RadiusMeters };
+    public static SavedPlaceRow FromDomain(SavedPlace p) => new() { Id = p.Id, Name = p.Name, Lat = p.Lat, Lon = p.Lon, RadiusMeters = p.RadiusMeters };
+}
+
 [Table("parked_locations")]
 public sealed class ParkedLocationRow
 {

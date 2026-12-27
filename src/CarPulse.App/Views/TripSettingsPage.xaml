@@ -17,6 +17,10 @@
                         <Button Text="Grant Location" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnGrantLocationClicked" />
                         <Button Grid.Column="1" Text="Grant Bluetooth" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnGrantBluetoothClicked" />
                     </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Label x:Name="BatteryStatusLabel" Text="Background battery: checking…" Style="{StaticResource MutedLabel}" FontSize="12" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="Battery Settings" Style="{StaticResource SecondaryButton}" FontSize="11.5" Padding="10,5" MinimumHeightRequest="34" Clicked="OnBatterySettingsClicked" />
+                    </Grid>
                     <Button Text="Configure Vehicle Bluetooth in My Garage" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnOpenGarageClicked" />
                     <Grid ColumnDefinitions="*,90" ColumnSpacing="8">
                         <Label Text="Default standstill auto-stop (min)" VerticalOptions="Center" FontSize="13" />
@@ -74,6 +78,18 @@
                         <Switch x:Name="HidePrivacySwitch" Grid.Column="1" Toggled="OnPrefsChanged" />
                     </Grid>
                     <Label Text="Private zones are always trimmed from exported GPX files." Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Named Saved Places (100% accurate offline labels) -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Saved Places" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="+ Add Current" FontSize="11.5" Padding="10,5" MinimumHeightRequest="34" Style="{StaticResource SecondaryButton}" Clicked="OnAddSavedPlaceHereClicked" />
+                    </Grid>
+                    <Label Text="Save spots like Viveknagar or Khandeshwari Naka so trips always show your exact name (works offline)." Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                    <VerticalStackLayout x:Name="SavedPlacesStack" Spacing="6" />
                 </VerticalStackLayout>
             </Border>
 

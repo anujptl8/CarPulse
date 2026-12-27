@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.9.0
+
+- **On-screen Location prompt:** Replaced the notification-bar GPS alert with an on-screen "Turn on Location to start a trip" dialog (Turn On / Cancel), and recording starts automatically once you switch Location on and return to the app.
+- **More accurate place names & Saved Places:** Place lookups now check your Saved Places and Privacy Zones first, then your phone's built-in locator and two map sources, and keep fuller names when both ends share the same village. You can also save custom landmark names (like neighborhoods or junctions) from Trip Settings or Trip Details so they show up accurately even offline.
+- **Refreshed Trip Calculator:** Added sliders, minus/plus buttons, a clearer result card with quick breakdown pills, and a "Use My Latest" button to fill in values faster.
+- **More reliable trip recording:** Added a 45-second Bluetooth reconnect window so quick restarts don't split a drive, skipped tiny drives under 150 m, added automatic recovery of interrupted drives, filled in missing place names automatically when you're back online, and added a Background Battery shortcut in Trip Settings.
+
 ## v3.8.3
 
 - **Simpler trip titles:** Trips now always use "Start → End" as their title instead of storing a separate title field, and removed the duplicate route line on trip cards.

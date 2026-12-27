@@ -18,6 +18,8 @@ public sealed class TripRecordingService : Service, ILocationListener
 {
     public const string ActionStart = "com.carpulse.app.TRIP_START";
     public const string ActionStop = "com.carpulse.app.TRIP_STOP";
+    public const string ActionBtDisconnect = "com.carpulse.app.TRIP_BT_DISCONNECT";
+    private const long BtDisconnectGraceMs = 45_000;
     public const string ExtraVehicleId = "vehicle_id";
     public const string ExtraVehicleName = "vehicle_name";
     public const string ExtraSource = "source";
@@ -44,8 +46,8 @@ public sealed class TripRecordingService : Service, ILocationListener
     private double _lastAccuracyM;
     private Handler? _uiHandler;
     private Java.Lang.Runnable? _tickRunnable;
-
-    private static string TempTrackPath => Path.Combine(FileSystem.AppDataDirectory, "active_trip_points.json");
+    private Java.Lang.Runnable? _btDisconnectRunnable;
+    private bool _waitingBtReconnect;
 
     public static bool HasLocationPermission(Context ctx) =>
         ContextCompat.CheckSelfPermission(ctx, Manifest.Permission.AccessFineLocation) == Permission.Granted ||
@@ -72,31 +74,44 @@ public sealed class TripRecordingService : Service, ILocationListener
         catch { }
     }
 
-    public static void PostGpsOffNotification(Context ctx, string vehicleName)
+    public static bool IsBatteryUnrestricted(Context ctx)
     {
-        EnsureChannel(ctx);
-        var locIntent = new Intent(global::Android.Provider.Settings.ActionLocationSourceSettings);
-        locIntent.SetFlags(ActivityFlags.NewTask);
-        var flags = PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable;
-        var pi = PendingIntent.GetActivity(ctx, 4202, locIntent, flags);
+        try
+        {
+            var pm = ctx.GetSystemService(PowerService) as PowerManager;
+            return pm?.IsIgnoringBatteryOptimizations(ctx.PackageName) == true;
+        }
+        catch { return false; }
+    }
 
-        var notif = new NotificationCompat.Builder(ctx, ChannelId)
-            .SetSmallIcon(Resource.Mipmap.appicon)
-            .SetContentTitle($"Connected to {vehicleName} — GPS is off")
-            .SetContentText("Tap to turn on Location so Car Pulse can record this drive.")
-            .SetAutoCancel(true)
-            .SetContentIntent(pi)
-            .Build();
-
-        if (notif != null)
-            NotificationManagerCompat.From(ctx).Notify(MissedStartNotificationId, notif);
+    public static void OpenBatterySettings(Context ctx)
+    {
+        try
+        {
+            var i = new Intent(global::Android.Provider.Settings.ActionIgnoreBatteryOptimizationSettings);
+            i.SetFlags(ActivityFlags.NewTask);
+            ctx.StartActivity(i);
+        }
+        catch
+        {
+            try
+            {
+                var i = new Intent(global::Android.Provider.Settings.ActionApplicationDetailsSettings,
+                    global::Android.Net.Uri.Parse($"package:{ctx.PackageName}"));
+                i.SetFlags(ActivityFlags.NewTask);
+                ctx.StartActivity(i);
+            }
+            catch { }
+        }
     }
 
     public static void Start(Context ctx, string vehicleId, string vehicleName, string source, int standstillMin)
     {
         if (!IsLocationEnabled(ctx))
         {
-            PostGpsOffNotification(ctx, vehicleName);
+            // Never post a notification bar alert for GPS-off; prompt on screen instead.
+            IPlatformApplication.Current?.Services.GetService<TripRecorderManager>()
+                ?.RequestGpsPrompt(vehicleId, vehicleName, Math.Max(2, standstillMin));
             return;
         }
 
@@ -121,6 +136,13 @@ public sealed class TripRecordingService : Service, ILocationListener
     {
         var intent = new Intent(ctx, typeof(TripRecordingService));
         intent.SetAction(ActionStop);
+        try { ctx.StartService(intent); } catch { }
+    }
+
+    public static void RequestBtDisconnect(Context ctx)
+    {
+        var intent = new Intent(ctx, typeof(TripRecordingService));
+        intent.SetAction(ActionBtDisconnect);
         try { ctx.StartService(intent); } catch { }
     }
 
@@ -167,8 +189,27 @@ public sealed class TripRecordingService : Service, ILocationListener
         var action = intent?.Action ?? ActionStart;
         if (action == ActionStop)
         {
+            CancelBtDisconnectGrace();
             _ = FinishAndSaveAsync();
             return StartCommandResult.NotSticky;
+        }
+
+        if (action == ActionBtDisconnect)
+        {
+            if (_isRecording && !_waitingBtReconnect)
+            {
+                // 45s grace window prevents ignition-crank Bluetooth blips from splitting one drive.
+                _waitingBtReconnect = true;
+                _uiHandler ??= new Handler(Looper.MainLooper!);
+                _btDisconnectRunnable = new Java.Lang.Runnable(() =>
+                {
+                    if (_isRecording && _waitingBtReconnect)
+                        _ = FinishAndSaveAsync();
+                });
+                _uiHandler.PostDelayed(_btDisconnectRunnable, BtDisconnectGraceMs);
+                UpdateNotification();
+            }
+            return StartCommandResult.Sticky;
         }
 
         if (!HasLocationPermission(this))
@@ -177,6 +218,18 @@ public sealed class TripRecordingService : Service, ILocationListener
             return StartCommandResult.NotSticky;
         }
 
+        if (_isRecording)
+        {
+            // Reconnected inside the 45s grace window — keep recording the same trip!
+            if (_waitingBtReconnect)
+            {
+                CancelBtDisconnectGrace();
+                UpdateNotification();
+            }
+            return StartCommandResult.Sticky;
+        }
+
+        CancelBtDisconnectGrace();
         if (!_isRecording)
         {
             _vehicleId = intent?.GetStringExtra(ExtraVehicleId) ?? string.Empty;
@@ -316,10 +369,20 @@ public sealed class TripRecordingService : Service, ILocationListener
             _lastAccuracyM = acc;
         }
 
-        if (count % 10 == 0)
+        if (count == 1 || count % 5 == 0)
             _ = PersistTempTrackAsync();
 
         PublishSnapshot();
+    }
+
+    private void CancelBtDisconnectGrace()
+    {
+        _waitingBtReconnect = false;
+        if (_btDisconnectRunnable != null)
+        {
+            _uiHandler?.RemoveCallbacks(_btDisconnectRunnable);
+            _btDisconnectRunnable = null;
+        }
     }
 
     public void OnProviderDisabled(string provider) { }
@@ -328,13 +391,9 @@ public sealed class TripRecordingService : Service, ILocationListener
 
     private async Task PersistTempTrackAsync()
     {
-        try
-        {
-            List<TripPoint> copy;
-            lock (_ptsLock) copy = [.. _points];
-            await File.WriteAllTextAsync(TempTrackPath, JsonSerializer.Serialize(copy));
-        }
-        catch { }
+        List<TripPoint> copy;
+        lock (_ptsLock) copy = [.. _points];
+        await TripRecorderManager.PersistTempAsync(_vehicleId, _source, _standstillMin, copy);
     }
 
     private void PublishSnapshot()
@@ -354,6 +413,7 @@ public sealed class TripRecordingService : Service, ILocationListener
             return;
         }
         _isRecording = false;
+        CancelBtDisconnectGrace();
         _tickRunnable = null;
         _uiHandler?.RemoveCallbacksAndMessages(null);
 
@@ -362,114 +422,11 @@ public sealed class TripRecordingService : Service, ILocationListener
 
         List<TripPoint> captured;
         lock (_ptsLock) captured = [.. _points];
+        TripRecorderManager.DeleteTemp();
 
-        try
-        {
-            if (File.Exists(TempTrackPath)) File.Delete(TempTrackPath);
-        }
-        catch { }
-
-        var cleaned = TripAnalyticsService.CleanPoints(captured);
-        if (cleaned.Count >= 2)
-        {
-            var metrics = TripAnalyticsService.AnalyzeTrack(cleaned, stopThresholdMinutes: Math.Max(5, _standstillMin));
-            if (metrics.DistanceKm >= 0.05)
-            {
-                var state = IPlatformApplication.Current?.Services.GetService<AppStateService>();
-                if (state != null)
-                {
-                    var vId = _vehicleId;
-                    if (string.IsNullOrWhiteSpace(vId))
-                        vId = (await state.EnsureActiveVehicleAsync()).Id;
-
-                    var zones = await state.Database.GetPrivacyZonesAsync();
-                    var startPlace = await PlaceLookupService.ResolveFriendlyPlaceAsync(cleaned[0].Lat, cleaned[0].Lon, zones, state.Settings.TripLookupPlaceNames);
-                    var endPlace = await PlaceLookupService.ResolveFriendlyPlaceAsync(cleaned[^1].Lat, cleaned[^1].Lon, zones, state.Settings.TripLookupPlaceNames);
-
-                    var fuelEntries = await state.Database.GetFuelEntriesAsync(vId);
-                    double? estCost = null;
-                    if (fuelEntries.Count > 0)
-                    {
-                        var recent = fuelEntries.FirstOrDefault(f => f.ComputedCostPerKm is > 0);
-                        if (recent?.ComputedCostPerKm is > 0)
-                            estCost = Math.Round(recent.ComputedCostPerKm.Value * metrics.DistanceKm, 0);
-                    }
-
-                    var trip = new TripEntry
-                    {
-                        VehicleId = vId,
-                        Category = "Personal",
-                        StartPlace = startPlace,
-                        EndPlace = endPlace,
-                        StartedAtUtc = cleaned[0].TimestampUtc,
-                        EndedAtUtc = cleaned[^1].TimestampUtc,
-                        DistanceKm = metrics.DistanceKm,
-                        EstimatedFuelCost = estCost,
-                        TotalSeconds = metrics.TotalSeconds,
-                        MovingSeconds = metrics.MovingSeconds,
-                        IdleSeconds = metrics.IdleSeconds,
-                        AvgSpeedKmh = metrics.AvgSpeedKmh,
-                        CruisingSpeedKmh = metrics.CruisingSpeedKmh,
-                        MaxSpeedKmh = metrics.MaxSpeedKmh,
-                        ElevationGainM = metrics.ElevationGainM,
-                        ElevationLossM = metrics.ElevationLossM,
-                        HardBrakes = metrics.Events.Count(e => e.Kind == TripEventKind.HardBrake),
-                        HardAccels = metrics.Events.Count(e => e.Kind == TripEventKind.HardAccel),
-                        StopCount = metrics.Stops.Count,
-                        LegCount = 1,
-                        LastLegDistanceKm = metrics.DistanceKm,
-                        FluidityScore = metrics.FluidityScore,
-                        StartLat = cleaned[0].Lat,
-                        StartLon = cleaned[0].Lon,
-                        EndLat = cleaned[^1].Lat,
-                        EndLon = cleaned[^1].Lon,
-                        RecordedViaGps = true,
-                        Source = _source
-                    };
-
-                    var savedId = trip.Id;
-                    if (state.Settings.TripAutoClubEnabled)
-                    {
-                        var recentTrips = await state.Database.GetTripsAsync(vId);
-                        var prevTrip = recentTrips.FirstOrDefault();
-                        if (prevTrip != null && TripAnalyticsService.CanClubTrips(
-                                prevTrip,
-                                trip,
-                                state.Settings.TripClubMaxLegKm,
-                                state.Settings.TripClubMaxGapMinutes,
-                                state.Settings.TripClubMaxSpanMinutes))
-                        {
-                            var prevPts = await state.Database.GetTripTrackAsync(prevTrip.Id);
-                            var (merged, mergedPts) = TripAnalyticsService.MergeTwoTrips(prevTrip, prevPts, trip, cleaned);
-                            await state.Database.SaveTripAsync(merged);
-                            await state.Database.SaveTripTrackAsync(merged.Id, vId, mergedPts);
-                            savedId = merged.Id;
-                        }
-                        else
-                        {
-                            await state.Database.SaveTripAsync(trip);
-                            await state.Database.SaveTripTrackAsync(trip.Id, vId, cleaned);
-                        }
-                    }
-                    else
-                    {
-                        await state.Database.SaveTripAsync(trip);
-                        await state.Database.SaveTripTrackAsync(trip.Id, vId, cleaned);
-                    }
-
-                    await state.Database.SaveParkedLocationAsync(new ParkedLocation
-                    {
-                        VehicleId = vId,
-                        Lat = cleaned[^1].Lat,
-                        Lon = cleaned[^1].Lon,
-                        ParkedAtUtc = cleaned[^1].TimestampUtc,
-                        TripId = savedId,
-                        PlaceLabel = endPlace
-                    });
-                    state.NotifyDataChanged();
-                }
-            }
-        }
+        var state = IPlatformApplication.Current?.Services.GetService<AppStateService>();
+        if (state != null)
+            await TripRecorderManager.SaveRecordedTrackAsync(state, _vehicleId, _source, _standstillMin, captured);
 
         IPlatformApplication.Current?.Services.GetService<TripRecorderManager>()?.MarkStopped();
         StopForeground(StopForegroundFlags.Remove);
@@ -488,10 +445,13 @@ public sealed class TripRecordingService : Service, ILocationListener
         var stopPi = PendingIntent.GetService(this, 4101, stopIntent, flags);
 
         var elapsed = TripAnalyticsService.FormatDuration((DateTime.UtcNow - _startedAtUtc).TotalSeconds);
+        var contentText = _waitingBtReconnect
+            ? "Bluetooth disconnected — ending in 45s unless reconnected"
+            : $"{_distanceKm:0.0} km · {_lastSpeedKmh:0} km/h · {elapsed}";
         return new NotificationCompat.Builder(this, ChannelId)
             .SetSmallIcon(Resource.Mipmap.appicon)
             .SetContentTitle($"Recording · {_vehicleName}")
-            .SetContentText($"{_distanceKm:0.0} km · {_lastSpeedKmh:0} km/h · {elapsed}")
+            .SetContentText(contentText)
             .SetOngoing(true)
             .SetOnlyAlertOnce(true)
             .SetContentIntent(openPi)

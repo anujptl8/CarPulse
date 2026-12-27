@@ -91,7 +91,10 @@
                             <Entry x:Name="EndPlaceEntry" Placeholder="End place" />
                         </Border>
                     </Grid>
-                    <Button x:Name="RefreshPlacesBtn" Text="Re-lookup Place Names" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="36" Clicked="OnRefreshPlacesClicked" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button x:Name="RefreshPlacesBtn" Text="Re-lookup Places" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="36" Clicked="OnRefreshPlacesClicked" />
+                        <Button Grid.Column="1" Text="Save Named Place" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="36" Clicked="OnSaveNamedPlaceClicked" />
+                    </Grid>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Border Style="{StaticResource InputBox}">
                             <Picker x:Name="VehiclePicker" Title="Vehicle" />

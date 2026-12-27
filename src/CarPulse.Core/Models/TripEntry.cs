@@ -17,6 +17,16 @@ public sealed class TripEntry
         {
             var s = ShortLabel(StartPlace);
             var e = ShortLabel(EndPlace);
+            // If both share the same short village (e.g. "Sapane, Wada"), show the fuller label instead of "Sapane → Sapane".
+            if (!string.IsNullOrWhiteSpace(s) && string.Equals(s, e, StringComparison.OrdinalIgnoreCase))
+            {
+                var sFull = StartPlace.Trim();
+                var eFull = EndPlace.Trim();
+                if (!string.Equals(sFull, eFull, StringComparison.OrdinalIgnoreCase))
+                    return $"{sFull} → {eFull}";
+                if (sFull.Contains(','))
+                    return $"{sFull} → {eFull}";
+            }
             if (!string.IsNullOrWhiteSpace(s) && !string.IsNullOrWhiteSpace(e))
                 return $"{s} → {e}";
             if (!string.IsNullOrWhiteSpace(s)) return s;

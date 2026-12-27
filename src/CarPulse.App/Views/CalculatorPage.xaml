@@ -5,49 +5,114 @@
              Title="Trip Calculator">
 
     <ScrollView>
-        <VerticalStackLayout Padding="14,12,14,28" Spacing="12">
+        <VerticalStackLayout Padding="14,12,14,32" Spacing="14">
 
-            <!-- Mode Selector -->
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
-                <Button x:Name="BtnTripCost" Text="Trip Cost" FontSize="12" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnModeClicked" CommandParameter="0" />
-                <Button x:Name="BtnRange" Grid.Column="1" Text="Max Range" FontSize="12" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnModeClicked" CommandParameter="1" />
-                <Button x:Name="BtnQuickEff" Grid.Column="2" Text="Efficiency" FontSize="12" MinimumHeightRequest="38" CornerRadius="10" Clicked="OnModeClicked" CommandParameter="2" />
-            </Grid>
+            <!-- Mode Selector Pill Bar -->
+            <Border Style="{StaticResource Card}" Padding="6" StrokeShape="RoundRectangle 14">
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                    <Button x:Name="BtnTripCost" Text="Trip Cost" FontSize="12.5" MinimumHeightRequest="40" CornerRadius="10" Clicked="OnModeClicked" CommandParameter="0" />
+                    <Button x:Name="BtnRange" Grid.Column="1" Text="Max Range" FontSize="12.5" MinimumHeightRequest="40" CornerRadius="10" Clicked="OnModeClicked" CommandParameter="1" />
+                    <Button x:Name="BtnQuickEff" Grid.Column="2" Text="Efficiency" FontSize="12.5" MinimumHeightRequest="40" CornerRadius="10" Clicked="OnModeClicked" CommandParameter="2" />
+                </Grid>
+            </Border>
 
-            <!-- Inputs Card -->
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="12">
-                    <VerticalStackLayout x:Name="Field1Group" Spacing="4">
-                        <Label x:Name="Field1Label" Text="Distance (km)" Style="{StaticResource MutedLabel}" />
-                        <Border Style="{StaticResource InputBox}">
-                            <Entry x:Name="Field1Entry" Keyboard="Numeric" Placeholder="100" Text="100" TextChanged="OnInputChanged" />
+            <!-- Hero Result Card -->
+            <Border StrokeThickness="1" Stroke="#2AFFFFFF" StrokeShape="RoundRectangle 20" Padding="18,16"
+                    Background="{AppThemeBinding Light={StaticResource HeroGradientLight}, Dark={StaticResource HeroGradientDark}}">
+                <VerticalStackLayout Spacing="10">
+                    <Label x:Name="ResultTitleLabel" Text="ESTIMATED TRIP COST" FontSize="11" FontFamily="OpenSansSemibold" TextColor="#B3FFFFFF" />
+                    <Label x:Name="ResultMainLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="36" TextColor="White" />
+                    <BoxView HeightRequest="1" Color="#28FFFFFF" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Border BackgroundColor="#22FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,7">
+                            <VerticalStackLayout Spacing="1">
+                                <Label x:Name="SubMetric1Label" Text="FUEL NEEDED" FontSize="9.5" FontFamily="OpenSansSemibold" TextColor="#B3FFFFFF" />
+                                <Label x:Name="SubMetric1Value" Text="—" FontSize="14.5" FontFamily="OpenSansSemibold" TextColor="White" />
+                            </VerticalStackLayout>
                         </Border>
-                    </VerticalStackLayout>
-
-                    <VerticalStackLayout x:Name="Field2Group" Spacing="4">
-                        <Label x:Name="Field2Label" Text="Price per L (₹)" Style="{StaticResource MutedLabel}" />
-                        <Border Style="{StaticResource InputBox}">
-                            <Entry x:Name="Field2Entry" Keyboard="Numeric" Placeholder="98.00" TextChanged="OnInputChanged" />
+                        <Border Grid.Column="1" BackgroundColor="#22FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,7">
+                            <VerticalStackLayout Spacing="1">
+                                <Label x:Name="SubMetric2Label" Text="COST / KM" FontSize="9.5" FontFamily="OpenSansSemibold" TextColor="#B3FFFFFF" />
+                                <Label x:Name="SubMetric2Value" Text="—" FontSize="14.5" FontFamily="OpenSansSemibold" TextColor="#6EE7B7" />
+                            </VerticalStackLayout>
                         </Border>
-                    </VerticalStackLayout>
-
-                    <VerticalStackLayout x:Name="Field3Group" Spacing="4">
-                        <Label x:Name="Field3Label" Text="Fuel Consumption (km/L)" Style="{StaticResource MutedLabel}" />
-                        <Border Style="{StaticResource InputBox}">
-                            <Entry x:Name="Field3Entry" Keyboard="Numeric" Placeholder="15.0" TextChanged="OnInputChanged" />
-                        </Border>
-                    </VerticalStackLayout>
-
-                    <Label x:Name="PrefillHint" Text="" Style="{StaticResource MutedLabel}" FontSize="11" />
+                    </Grid>
                 </VerticalStackLayout>
             </Border>
 
-            <!-- Result Card -->
-            <Border Style="{StaticResource Card}" BackgroundColor="{AppThemeBinding Light={StaticResource PrimarySoftLight}, Dark={StaticResource PrimarySoftDark}}" Stroke="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}">
-                <VerticalStackLayout Spacing="6">
-                    <Label x:Name="ResultTitleLabel" Text="ESTIMATED TRIP COST" FontSize="11" FontFamily="OpenSansSemibold" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-                    <Label x:Name="ResultMainLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="32" />
-                    <Label x:Name="ResultSubLabel" Text="Enter values above to calculate" Style="{StaticResource MutedLabel}" FontSize="13" />
+            <!-- Interactive Sliders & Steppers Card -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="16">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Adjust Values" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="Use My Latest" Style="{StaticResource SecondaryButton}" FontSize="11" Padding="10,4" MinimumHeightRequest="32" Clicked="OnResetDefaultsClicked" />
+                    </Grid>
+
+                    <!-- Field 1 -->
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label x:Name="Field1Label" Text="Distance (km)" FontSize="12.5" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                            <Label x:Name="Field1ValueBadge" Grid.Column="1" Text="100" FontSize="12" FontFamily="OpenSansSemibold"
+                                   TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <Button Text="−" WidthRequest="44" HeightRequest="42" Padding="0" FontSize="20" Style="{StaticResource SecondaryButton}" Clicked="OnStepClicked" CommandParameter="1,-1" />
+                            <Border Grid.Column="1" Style="{StaticResource InputBox}">
+                                <Entry x:Name="Field1Entry" Keyboard="Numeric" HorizontalTextAlignment="Center" Placeholder="100" Text="100" TextChanged="OnInputChanged" />
+                            </Border>
+                            <Button Grid.Column="2" Text="+" WidthRequest="44" HeightRequest="42" Padding="0" FontSize="20" Style="{StaticResource SecondaryButton}" Clicked="OnStepClicked" CommandParameter="1,1" />
+                        </Grid>
+                        <Slider x:Name="Field1Slider" Minimum="10" Maximum="1000" Value="100"
+                                MinimumTrackColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}"
+                                ThumbColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}"
+                                ValueChanged="OnSliderChanged" />
+                    </VerticalStackLayout>
+
+                    <BoxView HeightRequest="1" Color="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}" />
+
+                    <!-- Field 2 -->
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label x:Name="Field2Label" Text="Price per L (₹)" FontSize="12.5" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                            <Label x:Name="Field2ValueBadge" Grid.Column="1" Text="—" FontSize="12" FontFamily="OpenSansSemibold"
+                                   TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <Button Text="−" WidthRequest="44" HeightRequest="42" Padding="0" FontSize="20" Style="{StaticResource SecondaryButton}" Clicked="OnStepClicked" CommandParameter="2,-1" />
+                            <Border Grid.Column="1" Style="{StaticResource InputBox}">
+                                <Entry x:Name="Field2Entry" Keyboard="Numeric" HorizontalTextAlignment="Center" Placeholder="98.00" TextChanged="OnInputChanged" />
+                            </Border>
+                            <Button Grid.Column="2" Text="+" WidthRequest="44" HeightRequest="42" Padding="0" FontSize="20" Style="{StaticResource SecondaryButton}" Clicked="OnStepClicked" CommandParameter="2,1" />
+                        </Grid>
+                        <Slider x:Name="Field2Slider" Minimum="40" Maximum="200" Value="98"
+                                MinimumTrackColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}"
+                                ThumbColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}"
+                                ValueChanged="OnSliderChanged" />
+                    </VerticalStackLayout>
+
+                    <BoxView HeightRequest="1" Color="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}" />
+
+                    <!-- Field 3 -->
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label x:Name="Field3Label" Text="Consumption (km/L)" FontSize="12.5" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                            <Label x:Name="Field3ValueBadge" Grid.Column="1" Text="—" FontSize="12" FontFamily="OpenSansSemibold"
+                                   TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <Button Text="−" WidthRequest="44" HeightRequest="42" Padding="0" FontSize="20" Style="{StaticResource SecondaryButton}" Clicked="OnStepClicked" CommandParameter="3,-1" />
+                            <Border Grid.Column="1" Style="{StaticResource InputBox}">
+                                <Entry x:Name="Field3Entry" Keyboard="Numeric" HorizontalTextAlignment="Center" Placeholder="15.0" TextChanged="OnInputChanged" />
+                            </Border>
+                            <Button Grid.Column="2" Text="+" WidthRequest="44" HeightRequest="42" Padding="0" FontSize="20" Style="{StaticResource SecondaryButton}" Clicked="OnStepClicked" CommandParameter="3,1" />
+                        </Grid>
+                        <Slider x:Name="Field3Slider" Minimum="3" Maximum="40" Value="15"
+                                MinimumTrackColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}"
+                                ThumbColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}"
+                                ValueChanged="OnSliderChanged" />
+                    </VerticalStackLayout>
+
+                    <Label x:Name="PrefillHint" Text="" Style="{StaticResource MutedLabel}" FontSize="11.5" />
                 </VerticalStackLayout>
             </Border>
 

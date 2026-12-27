@@ -76,6 +76,15 @@ public sealed class PrivacyZone
     public double RadiusMeters { get; set; } = 300;
 }
 
+public sealed class SavedPlace
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = string.Empty;
+    public double Lat { get; set; }
+    public double Lon { get; set; }
+    public double RadiusMeters { get; set; } = 150;
+}
+
 public sealed class ParkedLocation
 {
     public string VehicleId { get; set; } = string.Empty;

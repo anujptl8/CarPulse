@@ -28,7 +28,56 @@ public partial class TripSettingsPage : ContentPage
         LookupPlacesSwitch.IsToggled = s.TripLookupPlaceNames;
         HidePrivacySwitch.IsToggled = s.TripHidePrivacyZonesInApp;
         _loading = false;
+        RefreshBatteryStatus();
+        await LoadSavedPlacesAsync();
         await LoadZonesAsync();
+    }
+
+    private void RefreshBatteryStatus()
+    {
+#if ANDROID
+        var ok = Platforms.Android.TripRecordingService.IsBatteryUnrestricted(Platform.AppContext);
+        BatteryStatusLabel.Text = ok
+            ? "Background battery: Unrestricted"
+            : "Background battery: Optimized (may stop recording)";
+#endif
+    }
+
+    private async Task LoadSavedPlacesAsync()
+    {
+        SavedPlacesStack.Children.Clear();
+        var places = await _state.Database.GetSavedPlacesAsync();
+        if (places.Count == 0)
+        {
+            SavedPlacesStack.Children.Add(new Label { Text = "No saved places yet. Stand at a spot and tap '+ Add Current', or save one from Trip Details.", Style = (Style)Application.Current!.Resources["MutedLabel"], FontSize = 12 });
+            return;
+        }
+        var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        var rowBg = isDark ? Color.FromArgb("#172338") : Color.FromArgb("#F1F5F9");
+        foreach (var p in places)
+        {
+            var g = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)], ColumnSpacing = 8 };
+            var info = new VerticalStackLayout { Spacing = 1, VerticalOptions = LayoutOptions.Center };
+            info.Add(new Label { Text = p.Name, FontFamily = "OpenSansSemibold", FontSize = 13 });
+            info.Add(new Label { Text = $"{p.Lat:0.####}, {p.Lon:0.####} · {p.RadiusMeters:0} m radius", FontSize = 11, Style = (Style)Application.Current!.Resources["MutedLabel"] });
+            g.Add(info, 0, 0);
+            var del = new Button { Text = "Remove", FontSize = 11, Padding = new Thickness(10, 4), MinimumHeightRequest = 32, Style = (Style)Application.Current!.Resources["DangerButton"] };
+            var pid = p.Id;
+            del.Clicked += async (_, _) =>
+            {
+                await _state.Database.DeleteSavedPlaceAsync(pid);
+                await LoadSavedPlacesAsync();
+            };
+            g.Add(del, 1, 0);
+            SavedPlacesStack.Children.Add(new Border
+            {
+                BackgroundColor = rowBg,
+                StrokeThickness = 0,
+                StrokeShape = new RoundRectangle { CornerRadius = 10 },
+                Padding = new Thickness(10, 8),
+                Content = g
+            });
+        }
     }
 
     private async Task LoadZonesAsync()
@@ -178,6 +227,35 @@ public partial class TripSettingsPage : ContentPage
     {
         var ok = await Permissions.RequestAsync<Permissions.Bluetooth>();
         await DisplayAlertAsync("Bluetooth", ok == PermissionStatus.Granted ? "Bluetooth permission granted." : "Bluetooth permission denied. Auto-record on connect requires it.", "OK");
+    }
+
+    private async void OnAddSavedPlaceHereClicked(object? sender, EventArgs e)
+    {
+        var status = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
+        if (status != PermissionStatus.Granted)
+        {
+            await DisplayAlertAsync("Location Needed", "Allow location access to save your current place.", "OK");
+            return;
+        }
+        var loc = await Geolocation.Default.GetLocationAsync(new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(10)));
+        if (loc == null)
+        {
+            await DisplayAlertAsync("GPS Unavailable", "Could not read your current location. Try outdoors and tap again.", "OK");
+            return;
+        }
+        var name = await DisplayPromptAsync("Saved Place", "Name this place (e.g. Viveknagar, Khandeshwari Naka):", "Save", "Cancel", maxLength: 50);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var radStr = await DisplayPromptAsync("Radius (meters)", "Match radius around this spot:", "Save", "Cancel", initialValue: "150", keyboard: Keyboard.Numeric);
+        var rad = double.TryParse(radStr, out var r) ? Math.Clamp(r, 30, 1000) : 150;
+        await _state.Database.SavePlaceAsync(new SavedPlace { Name = name.Trim(), Lat = loc.Latitude, Lon = loc.Longitude, RadiusMeters = rad });
+        await LoadSavedPlacesAsync();
+    }
+
+    private void OnBatterySettingsClicked(object? sender, EventArgs e)
+    {
+#if ANDROID
+        Platforms.Android.TripRecordingService.OpenBatterySettings(Platform.AppContext);
+#endif
     }
 
     private async void OnOpenGarageClicked(object? sender, EventArgs e) =>

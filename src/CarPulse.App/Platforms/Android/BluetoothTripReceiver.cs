@@ -45,7 +45,7 @@ public sealed class BluetoothTripReceiver : BroadcastReceiver
                 }
                 else if (intent.Action == BluetoothDevice.ActionAclDisconnected)
                 {
-                    TripRecordingService.Stop(context);
+                    TripRecordingService.RequestBtDisconnect(context);
                 }
             }
             catch { }

@@ -37,6 +37,7 @@ public sealed class CarPulseDatabase
             await conn.CreateTableAsync<ChecklistRow>();
             await conn.CreateTableAsync<TripTrackRow>();
             await conn.CreateTableAsync<PrivacyZoneRow>();
+            await conn.CreateTableAsync<SavedPlaceRow>();
             await conn.CreateTableAsync<ParkedLocationRow>();
 
             // Drop removed legacy trips.Title column on upgraded databases.
@@ -395,6 +396,25 @@ public sealed class CarPulseDatabase
         await conn.DeleteAsync<PrivacyZoneRow>(id);
     }
 
+    // Saved Places
+    public async Task<List<SavedPlace>> GetSavedPlacesAsync()
+    {
+        var conn = await GetConnectionAsync();
+        return (await conn.Table<SavedPlaceRow>().ToListAsync()).Select(r => r.ToDomain()).ToList();
+    }
+
+    public async Task SavePlaceAsync(SavedPlace place)
+    {
+        var conn = await GetConnectionAsync();
+        await conn.InsertOrReplaceAsync(SavedPlaceRow.FromDomain(place));
+    }
+
+    public async Task DeleteSavedPlaceAsync(string id)
+    {
+        var conn = await GetConnectionAsync();
+        await conn.DeleteAsync<SavedPlaceRow>(id);
+    }
+
     // Parked Locations
     public async Task<ParkedLocation?> GetParkedLocationAsync(string vehicleId)
     {
@@ -576,6 +596,7 @@ public sealed class CarPulseDatabase
             PlannerTasks = (await conn.Table<PlannerTaskRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
             Checklists = (await conn.Table<ChecklistRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
             PrivacyZones = (await conn.Table<PrivacyZoneRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
+            SavedPlaces = (await conn.Table<SavedPlaceRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
             ParkedLocations = (await conn.Table<ParkedLocationRow>().ToListAsync()).Select(r => r.ToDomain()).ToList(),
             TripTracks = (await conn.Table<TripTrackRow>().ToListAsync()).Select(r =>
             {
@@ -601,6 +622,7 @@ public sealed class CarPulseDatabase
             syncConn.DeleteAll<TripEntryRow>();
             syncConn.DeleteAll<TripTrackRow>();
             syncConn.DeleteAll<PrivacyZoneRow>();
+            syncConn.DeleteAll<SavedPlaceRow>();
             syncConn.DeleteAll<ParkedLocationRow>();
             syncConn.DeleteAll<VehicleDocumentRow>();
             syncConn.DeleteAll<VehicleSpecsRow>();
@@ -629,6 +651,8 @@ public sealed class CarPulseDatabase
             }
             if (backup.PrivacyZones.Count > 0)
                 syncConn.InsertAll(backup.PrivacyZones.Select(PrivacyZoneRow.FromDomain));
+            if (backup.SavedPlaces.Count > 0)
+                syncConn.InsertAll(backup.SavedPlaces.Select(SavedPlaceRow.FromDomain));
             if (backup.ParkedLocations.Count > 0)
                 syncConn.InsertAll(backup.ParkedLocations.Select(ParkedLocationRow.FromDomain));
             if (backup.Documents.Count > 0)

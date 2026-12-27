@@ -222,9 +222,10 @@ public partial class TripDetailPage : ContentPage
         RefreshPlacesBtn.Text = "Looking up…";
         try
         {
-            var start = await PlaceLookupService.ResolveFriendlyPlaceAsync(sLat.Value, sLon.Value, _privacyZones, true);
+            var savedPlaces = await _state.Database.GetSavedPlacesAsync();
+            var start = await PlaceLookupService.ResolveFriendlyPlaceAsync(sLat.Value, sLon.Value, _privacyZones, true, savedPlaces);
             var end = eLat.HasValue && eLon.HasValue
-                ? await PlaceLookupService.ResolveFriendlyPlaceAsync(eLat.Value, eLon.Value, _privacyZones, true)
+                ? await PlaceLookupService.ResolveFriendlyPlaceAsync(eLat.Value, eLon.Value, _privacyZones, true, savedPlaces)
                 : string.Empty;
 
             if (!string.IsNullOrWhiteSpace(start)) { _trip.StartPlace = start; StartPlaceEntry.Text = start; }
@@ -235,9 +236,39 @@ public partial class TripDetailPage : ContentPage
         }
         finally
         {
-            RefreshPlacesBtn.Text = "Re-lookup Place Names";
+            RefreshPlacesBtn.Text = "Re-lookup Places";
             RefreshPlacesBtn.IsEnabled = true;
         }
+    }
+
+    private async void OnSaveNamedPlaceClicked(object? sender, EventArgs e)
+    {
+        if (_trip == null) return;
+        var which = await DisplayActionSheetAsync("Save as Named Place", "Cancel", null, "Start Location", "End Location");
+        if (which != "Start Location" && which != "End Location") return;
+
+        double? lat = which == "Start Location"
+            ? (_trip.StartLat ?? (_points.Count > 0 ? _points[0].Lat : null))
+            : (_trip.EndLat ?? (_points.Count > 0 ? _points[^1].Lat : null));
+        double? lon = which == "Start Location"
+            ? (_trip.StartLon ?? (_points.Count > 0 ? _points[0].Lon : null))
+            : (_trip.EndLon ?? (_points.Count > 0 ? _points[^1].Lon : null));
+        if (!lat.HasValue || !lon.HasValue)
+        {
+            await DisplayAlertAsync("No Coordinates", "This location has no GPS coordinates.", "OK");
+            return;
+        }
+
+        var suggested = which == "Start Location" ? _trip.StartPlace : _trip.EndPlace;
+        var name = await DisplayPromptAsync("Named Place", "e.g. Viveknagar or Khandeshwari Naka:", "Save", "Cancel", initialValue: suggested, maxLength: 50);
+        if (string.IsNullOrWhiteSpace(name)) return;
+
+        await _state.Database.SavePlaceAsync(new SavedPlace { Name = name.Trim(), Lat = lat.Value, Lon = lon.Value, RadiusMeters = 150 });
+        if (which == "Start Location") { _trip.StartPlace = name.Trim(); StartPlaceEntry.Text = name.Trim(); }
+        else { _trip.EndPlace = name.Trim(); EndPlaceEntry.Text = name.Trim(); }
+        await _state.Database.SaveTripAsync(_trip);
+        _state.NotifyDataChanged();
+        await DisplayAlertAsync("Saved", $"Future drives near here will be labeled '{name.Trim()}'.", "OK");
     }
 
     private async void OnSplitAtStopClicked(object? sender, EventArgs e)
