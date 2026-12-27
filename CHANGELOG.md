@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.9.2
+
+- **Engine Off vs Idle time:** When short drives are clubbed together, the parked time between them (from when you turned the car off until you started it again) now shows separately as **Engine Off** instead of looking like idling.
+- **Accurate average speed & idle share:** Trip Details, trip cards, and Trip Insights now use actual engine-on drive time for average speed and show **Idle % of drive** so you can better track fuel spent idling vs driving. Also trims the extra 45-second wait after Bluetooth disconnects.
+
 ## v3.9.1
 
 - **Complete App Backup (.zip):** Back up everything in one file—vehicles, refuels, service logs, trips, GPS routes, reminders, planner, checklists, tyre logs, saved places, settings, and attached photos/documents—with built-in checksum verification so nothing is lost if you reinstall or switch phones.

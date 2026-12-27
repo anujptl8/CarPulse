@@ -97,6 +97,7 @@ public static class TripAnalyticsService
         double totalDistM = 0;
         double movingSec = 0;
         double idleSec = 0;
+        double parkedOffSec = 0;
         double maxSpeed = 0;
         double elevGain = 0;
         double elevLoss = 0;
@@ -121,15 +122,15 @@ public static class TripAnalyticsService
 
             var segDistM = HaversineMeters(prev.Lat, prev.Lon, cur.Lat, cur.Lon);
 
-            // Detect parked gap stops between clubbed legs (do NOT count as idling or speed jump).
+            // Detect parked / engine-off gap stops between clubbed legs (do NOT count as idling or speed jump).
             if (dt >= 120)
             {
                 if (segDistM <= 500)
                 {
                     if (inStationary)
-                    {
                         inStationary = false;
-                    }
+
+                    parkedOffSec += dt;
                     var gapMin = dt / 60.0;
                     if (gapMin >= Math.Min(2.0, stopThresholdMinutes))
                     {
@@ -140,7 +141,7 @@ public static class TripAnalyticsService
                             ArrivedAtUtc = prev.TimestampUtc,
                             DepartedAtUtc = cur.TimestampUtc,
                             DurationMinutes = Math.Round(gapMin, 1),
-                            Label = $"Parked ({Math.Round(gapMin):0} min)",
+                            Label = $"Engine off · Parked ({Math.Round(gapMin):0} min)",
                             IsGapStop = true
                         });
                     }
@@ -148,6 +149,7 @@ public static class TripAnalyticsService
                 else
                 {
                     totalDistM += segDistM;
+                    parkedOffSec += dt;
                 }
                 stopAnchorIdx = i;
                 prevSpeedKmh = Math.Clamp(cur.SpeedKmh, 0, 200);
@@ -302,7 +304,7 @@ public static class TripAnalyticsService
                             ArrivedAtUtc = stopStartUtc,
                             DepartedAtUtc = prev.TimestampUtc,
                             DurationMinutes = Math.Round(durMin, 1),
-                            Label = $"Stop ({Math.Round(durMin):0} min)"
+                            Label = $"Idle stop ({Math.Round(durMin):0} min)"
                         });
                     }
                     inStationary = false;
@@ -327,12 +329,13 @@ public static class TripAnalyticsService
                     ArrivedAtUtc = stopStartUtc,
                     DepartedAtUtc = last.TimestampUtc,
                     DurationMinutes = Math.Round(durMin, 1),
-                    Label = $"Stop ({Math.Round(durMin):0} min)"
+                    Label = $"Idle stop ({Math.Round(durMin):0} min)"
                 });
             }
         }
 
         var totalSec = Math.Max(0, (points[^1].TimestampUtc - points[0].TimestampUtc).TotalSeconds);
+        var driveSec = movingSec + idleSec;
         var distKm = totalDistM / 1000.0;
         var cruising = cruiseBuckets.Count > 0
             ? cruiseBuckets.OrderByDescending(kv => kv.Value).First().Key
@@ -342,7 +345,9 @@ public static class TripAnalyticsService
         metrics.TotalSeconds = Math.Round(totalSec, 1);
         metrics.MovingSeconds = Math.Round(movingSec, 1);
         metrics.IdleSeconds = Math.Round(idleSec, 1);
-        metrics.AvgSpeedKmh = totalSec > 0 ? Math.Round(distKm / (totalSec / 3600.0), 1) : 0;
+        metrics.ParkedOffSeconds = Math.Round(parkedOffSec, 1);
+        // Avg speed uses Engine-ON drive time (Moving + Idle ON), excluding engine-off shopping/parked gaps.
+        metrics.AvgSpeedKmh = driveSec > 0 ? Math.Round(distKm / (driveSec / 3600.0), 1) : 0;
         metrics.MovingAvgSpeedKmh = movingSec > 0 ? Math.Round(distKm / (movingSec / 3600.0), 1) : 0;
         metrics.CruisingSpeedKmh = Math.Round(cruising, 0);
         metrics.MaxSpeedKmh = Math.Round(maxSpeed, 1);
@@ -421,6 +426,20 @@ public static class TripAnalyticsService
         var legs = Math.Max(1, earlier.LegCount) + Math.Max(1, later.LegCount);
         var stopCount = Math.Max(metrics.Stops.Count, legs - 1);
 
+        // Compute exact engine-off gap directly from previous trip end time -> new trip start time.
+        var earlierEndUtc = earlier.EndedAtUtc ?? (earlierPts.Count > 0 ? earlierPts[^1].TimestampUtc : earlier.StartedAtUtc);
+        var laterStartUtc = later.StartedAtUtc;
+        var legGapSec = Math.Max(0, (laterStartUtc - earlierEndUtc).TotalSeconds);
+        var parkedOffSec = Math.Round(Math.Max(metrics.ParkedOffSeconds, earlier.ParkedOffSeconds + later.ParkedOffSeconds + legGapSec), 1);
+
+        // If the gap was under 120s (brief ignition off), don't leave it mistakenly counted inside IdleSeconds.
+        var idleSec = metrics.IdleSeconds;
+        if (legGapSec > 0 && legGapSec < 120 && metrics.ParkedOffSeconds < parkedOffSec)
+            idleSec = Math.Max(0, Math.Round(earlier.IdleSeconds + later.IdleSeconds, 1));
+        var driveSec = metrics.MovingSeconds + idleSec;
+        var distKm = metrics.DistanceKm > 0 ? metrics.DistanceKm : Math.Round(earlier.DistanceKm + later.DistanceKm, 2);
+        var avgSpeed = driveSec > 0 ? Math.Round(distKm / (driveSec / 3600.0), 1) : metrics.AvgSpeedKmh;
+
         var mergedNotes = string.Join("\n", new[] { earlier.Notes, later.Notes }
             .Where(s => !string.IsNullOrWhiteSpace(s))
             .Distinct(StringComparer.OrdinalIgnoreCase));
@@ -442,12 +461,13 @@ public static class TripAnalyticsService
             EndedAtUtc = combined.Count > 0 ? combined[^1].TimestampUtc : (later.EndedAtUtc ?? later.StartedAtUtc),
             StartOdometerKm = earlier.StartOdometerKm,
             EndOdometerKm = later.EndOdometerKm ?? earlier.EndOdometerKm,
-            DistanceKm = metrics.DistanceKm > 0 ? metrics.DistanceKm : Math.Round(earlier.DistanceKm + later.DistanceKm, 2),
+            DistanceKm = distKm,
             EstimatedFuelCost = fuelCost,
-            TotalSeconds = metrics.TotalSeconds,
+            TotalSeconds = metrics.TotalSeconds > 0 ? metrics.TotalSeconds : Math.Round(driveSec + parkedOffSec, 1),
             MovingSeconds = metrics.MovingSeconds,
-            IdleSeconds = metrics.IdleSeconds,
-            AvgSpeedKmh = metrics.AvgSpeedKmh,
+            IdleSeconds = idleSec,
+            ParkedOffSeconds = parkedOffSec,
+            AvgSpeedKmh = avgSpeed,
             CruisingSpeedKmh = metrics.CruisingSpeedKmh,
             MaxSpeedKmh = metrics.MaxSpeedKmh,
             ElevationGainM = metrics.ElevationGainM,
@@ -492,6 +512,7 @@ public static class TripAnalyticsService
         trip.TotalSeconds = metrics.TotalSeconds;
         trip.MovingSeconds = metrics.MovingSeconds;
         trip.IdleSeconds = metrics.IdleSeconds;
+        trip.ParkedOffSeconds = metrics.ParkedOffSeconds;
         trip.AvgSpeedKmh = metrics.AvgSpeedKmh;
         trip.CruisingSpeedKmh = metrics.CruisingSpeedKmh;
         trip.MaxSpeedKmh = metrics.MaxSpeedKmh;
@@ -531,6 +552,9 @@ public static class TripAnalyticsService
                 var m = AnalyzeTrack(cleaned, stopThresholdMinutes: 2);
                 if (Math.Abs(m.MaxSpeedKmh - curTrip.MaxSpeedKmh) > 0.5 ||
                     Math.Abs(m.DistanceKm - curTrip.DistanceKm) > 0.05 ||
+                    Math.Abs(m.ParkedOffSeconds - curTrip.ParkedOffSeconds) > 1.0 ||
+                    Math.Abs(m.IdleSeconds - curTrip.IdleSeconds) > 1.0 ||
+                    Math.Abs(m.AvgSpeedKmh - curTrip.AvgSpeedKmh) > 0.5 ||
                     m.FluidityScore != curTrip.FluidityScore)
                     recalcs++;
                 ApplyMetricsToTrip(curTrip, m);
@@ -739,8 +763,9 @@ public static class TripAnalyticsService
         }
 
         insights.TotalDistanceKm = Math.Round(trips.Sum(t => t.DistanceKm), 1);
-        insights.TotalMovingSeconds = Math.Round(trips.Sum(t => t.MovingSeconds > 0 ? t.MovingSeconds : t.TotalSeconds), 1);
+        insights.TotalMovingSeconds = Math.Round(trips.Sum(t => t.MovingSeconds > 0 ? t.MovingSeconds : Math.Max(0, t.TotalSeconds - t.ParkedOffSeconds)), 1);
         insights.TotalIdleSeconds = Math.Round(trips.Sum(t => t.IdleSeconds), 1);
+        insights.TotalParkedOffSeconds = Math.Round(trips.Sum(t => t.ParkedOffSeconds), 1);
         insights.AvgTripDistanceKm = Math.Round(insights.TotalDistanceKm / trips.Count, 1);
         insights.WeightedAvgSpeedKmh = insights.TotalMovingSeconds > 0
             ? Math.Round(insights.TotalDistanceKm / (insights.TotalMovingSeconds / 3600.0), 1)
@@ -863,7 +888,8 @@ public static class TripAnalyticsService
         {
             lat = Math.Round(s.Lat, 6),
             lon = Math.Round(s.Lon, 6),
-            label = s.Label
+            label = s.Label,
+            gap = s.IsGapStop
         }));
         var evJson = JsonSerializer.Serialize((events ?? []).Select(e => new
         {
@@ -937,7 +963,9 @@ public static class TripAnalyticsService
                 L.circleMarker([s0.lat, s0.lon], { radius:6, color:'#fff', weight:2, fillColor:'#22C55E', fillOpacity:1 }).addTo(map).bindTooltip('Start');
                 L.circleMarker([s1.lat, s1.lon], { radius:6, color:'#fff', weight:2, fillColor:'#EF4444', fillOpacity:1 }).addTo(map).bindTooltip('Finish');
                 stops.forEach(st => {
-                  L.circleMarker([st.lat, st.lon], { radius:5.5, color:'#FDE047', weight:2, fillColor:'#854D0E', fillOpacity:0.95 }).addTo(map).bindTooltip(st.label);
+                  const stroke = st.gap ? '#94A3B8' : '#FDE047';
+                  const fill = st.gap ? '#334155' : '#854D0E';
+                  L.circleMarker([st.lat, st.lon], { radius:5.5, color:stroke, weight:2, fillColor:fill, fillOpacity:0.95 }).addTo(map).bindTooltip(st.label);
                 });
                 evs.forEach(ev => {
                   const col = ev.kind === 'B' ? '#EF4444' : '#38BDF8';

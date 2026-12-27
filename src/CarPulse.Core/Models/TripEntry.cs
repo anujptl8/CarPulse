@@ -48,6 +48,7 @@ public sealed class TripEntry
     public double TotalSeconds { get; set; }
     public double MovingSeconds { get; set; }
     public double IdleSeconds { get; set; }
+    public double ParkedOffSeconds { get; set; }
     public double AvgSpeedKmh { get; set; }
     public double CruisingSpeedKmh { get; set; }
     public double MaxSpeedKmh { get; set; }

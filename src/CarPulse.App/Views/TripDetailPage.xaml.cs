@@ -60,16 +60,29 @@ public partial class TripDetailPage : ContentPage
         var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
         var dUnit = _state.Settings.DistanceUnit;
         var dLabel = UnitConverter.DistanceLabel(dUnit);
+        var prevParked = _trip.ParkedOffSeconds;
         var metrics = TripAnalyticsService.AnalyzeTrack(_displayPoints, stopThresholdMinutes: _trip.LegCount > 1 ? 2 : 15);
         _currentStops = metrics.Stops;
         if (_displayPoints.Count >= 2 && _trip.RecordedViaGps)
+        {
             TripAnalyticsService.ApplyMetricsToTrip(_trip, metrics);
+            if (prevParked > _trip.ParkedOffSeconds)
+                _trip.ParkedOffSeconds = prevParked;
+        }
+
+        var driveSec = _trip.MovingSeconds + _trip.IdleSeconds;
+        if (driveSec <= 0 && _trip.TotalSeconds > 0)
+            driveSec = Math.Max(0, _trip.TotalSeconds - _trip.ParkedOffSeconds);
 
         DistLabel.Text = $"{UnitConverter.FromKm(_trip.DistanceKm, dUnit):0.##} {dLabel}";
-        var tot = _trip.TotalSeconds > 0 ? TripAnalyticsService.FormatDuration(_trip.TotalSeconds) : "—";
-        var mov = _trip.MovingSeconds > 0 ? TripAnalyticsService.FormatDuration(_trip.MovingSeconds) : "—";
-        TimeLabel.Text = $"{tot} / {mov}";
+        TimeLabel.Text = driveSec > 0 ? TripAnalyticsService.FormatDuration(driveSec) : "—";
         FluidityLabel.Text = _trip.FluidityScore > 0 ? $"{_trip.FluidityScore}/100" : "—";
+
+        var movText = _trip.MovingSeconds > 0 ? TripAnalyticsService.FormatDuration(_trip.MovingSeconds) : "0s";
+        var idleText = TripAnalyticsService.FormatDuration(_trip.IdleSeconds);
+        MoveIdleLabel.Text = (_trip.MovingSeconds > 0 || _trip.IdleSeconds > 0) ? $"{movText} / {idleText}" : "—";
+        EngineOffLabel.Text = _trip.ParkedOffSeconds >= 1 ? TripAnalyticsService.FormatDuration(_trip.ParkedOffSeconds) : "—";
+        IdlePctLabel.Text = driveSec > 0 ? $"{(_trip.IdleSeconds / driveSec) * 100.0:0}%" : "—";
 
         var spdFactor = dUnit == DistanceUnit.Miles ? 0.621371 : 1.0;
         var spdUnit = dUnit == DistanceUnit.Miles ? "mph" : "km/h";
@@ -78,7 +91,7 @@ public partial class TripDetailPage : ContentPage
         EventsLabel.Text = $"{_trip.HardBrakes}B / {_trip.HardAccels}A";
 
         var extra = new List<string>();
-        if (_trip.IdleSeconds > 0) extra.Add($"Idle: {TripAnalyticsService.FormatDuration(_trip.IdleSeconds)}");
+        if (_trip.ParkedOffSeconds >= 1 && _trip.TotalSeconds > 0) extra.Add($"Total span: {TripAnalyticsService.FormatDuration(_trip.TotalSeconds)}");
         if (_trip.ElevationGainM > 0 || _trip.ElevationLossM > 0) extra.Add($"Elev: +{_trip.ElevationGainM:0}m / -{_trip.ElevationLossM:0}m");
         if (_trip.EstimatedFuelCost is > 0) extra.Add($"Est. fuel: {_state.Settings.CurrencySymbol}{_trip.EstimatedFuelCost.Value:0}");
         ElevIdleLabel.Text = string.Join(" · ", extra);
@@ -131,7 +144,18 @@ public partial class TripDetailPage : ContentPage
         var startLbl = string.IsNullOrWhiteSpace(_trip.StartPlace) ? "Start" : _trip.StartPlace;
         StopsStack.Children.Add(new Label { Text = $"● {_trip.StartedAtUtc.ToLocalTime():HH:mm}  {startLbl}", FontSize = 12.5 });
         foreach (var s in metrics.Stops)
-            StopsStack.Children.Add(new Label { Text = $"⏸ {s.ArrivedAtUtc.ToLocalTime():HH:mm}–{s.DepartedAtUtc.ToLocalTime():HH:mm}  {s.Label}", FontSize = 12 });
+        {
+            var icon = s.IsGapStop ? "⏻" : "⏸";
+            var color = s.IsGapStop
+                ? (isDark ? Color.FromArgb("#94A3B8") : Color.FromArgb("#475569"))
+                : (isDark ? Color.FromArgb("#FBBF24") : Color.FromArgb("#B45309"));
+            StopsStack.Children.Add(new Label
+            {
+                Text = $"{icon} {s.ArrivedAtUtc.ToLocalTime():HH:mm}–{s.DepartedAtUtc.ToLocalTime():HH:mm}  {s.Label}",
+                FontSize = 12,
+                TextColor = color
+            });
+        }
         if (_trip.EndedAtUtc.HasValue)
         {
             var endLbl = string.IsNullOrWhiteSpace(_trip.EndPlace) ? "Finish" : _trip.EndPlace;

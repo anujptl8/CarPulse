@@ -284,6 +284,7 @@ public sealed class TripEntryRow
     public double TotalSeconds { get; set; }
     public double MovingSeconds { get; set; }
     public double IdleSeconds { get; set; }
+    public double ParkedOffSeconds { get; set; }
     public double AvgSpeedKmh { get; set; }
     public double CruisingSpeedKmh { get; set; }
     public double MaxSpeedKmh { get; set; }
@@ -313,7 +314,7 @@ public sealed class TripEntryRow
         StartOdometerKm = StartOdometerKm, EndOdometerKm = EndOdometerKm,
         DistanceKm = DistanceKm, EstimatedFuelCost = EstimatedFuelCost,
         IsPassenger = IsPassenger, Tags = Tags,
-        TotalSeconds = TotalSeconds, MovingSeconds = MovingSeconds, IdleSeconds = IdleSeconds,
+        TotalSeconds = TotalSeconds, MovingSeconds = MovingSeconds, IdleSeconds = IdleSeconds, ParkedOffSeconds = ParkedOffSeconds,
         AvgSpeedKmh = AvgSpeedKmh, CruisingSpeedKmh = CruisingSpeedKmh, MaxSpeedKmh = MaxSpeedKmh,
         ElevationGainM = ElevationGainM, ElevationLossM = ElevationLossM,
         HardBrakes = HardBrakes, HardAccels = HardAccels, StopCount = StopCount,
@@ -332,7 +333,7 @@ public sealed class TripEntryRow
         StartOdometerKm = t.StartOdometerKm, EndOdometerKm = t.EndOdometerKm,
         DistanceKm = t.DistanceKm, EstimatedFuelCost = t.EstimatedFuelCost,
         IsPassenger = t.IsPassenger, Tags = t.Tags,
-        TotalSeconds = t.TotalSeconds, MovingSeconds = t.MovingSeconds, IdleSeconds = t.IdleSeconds,
+        TotalSeconds = t.TotalSeconds, MovingSeconds = t.MovingSeconds, IdleSeconds = t.IdleSeconds, ParkedOffSeconds = t.ParkedOffSeconds,
         AvgSpeedKmh = t.AvgSpeedKmh, CruisingSpeedKmh = t.CruisingSpeedKmh, MaxSpeedKmh = t.MaxSpeedKmh,
         ElevationGainM = t.ElevationGainM, ElevationLossM = t.ElevationLossM,
         HardBrakes = t.HardBrakes, HardAccels = t.HardAccels, StopCount = t.StopCount,

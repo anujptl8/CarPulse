@@ -258,4 +258,73 @@ public class TripIntegrationTests
         var metrics = TripAnalyticsService.AnalyzeTrack(pts);
         Assert.InRange(metrics.MaxSpeedKmh, 18, 25.5);
     }
+
+    [Fact]
+    public void ClubTrip_SeparatesEngineOffShoppingGapFromEngineOnIdle_AndUsesDriveTimeForAvgSpeed()
+    {
+        var t0 = new DateTime(2026, 12, 27, 4, 0, 0, DateTimeKind.Utc);
+        var pts1 = new List<TripPoint>();
+        double lat = 19.650;
+        // Leg 1: 5 min driving (~2 km) + 60 s real engine-ON idle at traffic light
+        for (int i = 0; i < 30; i++)
+        {
+            lat += 0.0006;
+            pts1.Add(new TripPoint { TimestampUtc = t0.AddSeconds(i * 10), Lat = lat, Lon = 73.14, SpeedKmh = 24, AccuracyM = 6 });
+        }
+        var idleStart = pts1[^1].TimestampUtc;
+        for (int i = 1; i <= 6; i++)
+        {
+            pts1.Add(new TripPoint { TimestampUtc = idleStart.AddSeconds(i * 10), Lat = lat, Lon = 73.14, SpeedKmh = 0, AccuracyM = 6 });
+        }
+
+        // Car turned OFF (Bluetooth disconnected) for 20 minutes while shopping
+        var leg2Start = pts1[^1].TimestampUtc.AddMinutes(20);
+        var pts2 = new List<TripPoint>();
+        for (int i = 0; i < 30; i++)
+        {
+            lat -= 0.0006;
+            pts2.Add(new TripPoint { TimestampUtc = leg2Start.AddSeconds(i * 10), Lat = lat, Lon = 73.14, SpeedKmh = 24, AccuracyM = 6 });
+        }
+
+        TripEntry Build(string id, List<TripPoint> pts, string s, string e)
+        {
+            var m = TripAnalyticsService.AnalyzeTrack(pts, 15);
+            var tr = new TripEntry
+            {
+                Id = id, VehicleId = "v1", StartPlace = s, EndPlace = e,
+                StartedAtUtc = pts[0].TimestampUtc, EndedAtUtc = pts[^1].TimestampUtc,
+                StartLat = pts[0].Lat, StartLon = pts[0].Lon, EndLat = pts[^1].Lat, EndLon = pts[^1].Lon,
+                RecordedViaGps = true, Source = "AutoBT", LegCount = 1, LastLegDistanceKm = m.DistanceKm
+            };
+            TripAnalyticsService.ApplyMetricsToTrip(tr, m);
+            return tr;
+        }
+
+        var t1 = Build("l1", pts1, "Home", "Shop");
+        var t2 = Build("l2", pts2, "Shop", "Home");
+        var (merged, mergedPts) = TripAnalyticsService.MergeTwoTrips(t1, pts1, t2, pts2);
+
+        Assert.InRange(merged.IdleSeconds, 50, 70);           // ~60s real engine-ON idle, NOT 21 min
+        Assert.InRange(merged.ParkedOffSeconds, 1190, 1210); // ~20 min engine-OFF shopping gap
+        Assert.InRange(merged.AvgSpeedKmh, 18, 25);          // Based on ~11 min drive, NOT ~31 min span
+
+        var analyzed = TripAnalyticsService.AnalyzeTrack(mergedPts, stopThresholdMinutes: 2);
+        Assert.Contains(analyzed.Stops, s => s.IsGapStop && s.Label.Contains("Engine off", StringComparison.OrdinalIgnoreCase) && s.DurationMinutes >= 19);
+
+        var insights = TripAnalyticsService.ComputePeriodInsights([merged], t0.AddHours(-1), t0.AddHours(2));
+        Assert.InRange(insights.TotalIdleSeconds, 50, 70);
+        Assert.InRange(insights.TotalParkedOffSeconds, 1190, 1210);
+
+        // Short 90s ignition-off gap should also land in ParkedOffSeconds, not IdleSeconds
+        var shortGapStart = pts1[^1].TimestampUtc.AddSeconds(90);
+        var ptsShort = pts2.Select((p, idx) => new TripPoint
+        {
+            TimestampUtc = shortGapStart.AddSeconds(idx * 10),
+            Lat = p.Lat, Lon = p.Lon, SpeedKmh = p.SpeedKmh, AccuracyM = p.AccuracyM
+        }).ToList();
+        var tShort = Build("l3", ptsShort, "Shop", "Home");
+        var (mergedShort, _) = TripAnalyticsService.MergeTwoTrips(t1, pts1, tShort, ptsShort);
+        Assert.InRange(mergedShort.ParkedOffSeconds, 85, 95);
+        Assert.InRange(mergedShort.IdleSeconds, 50, 70);
+    }
 }

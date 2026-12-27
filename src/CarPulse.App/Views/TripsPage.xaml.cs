@@ -224,7 +224,16 @@ public partial class TripsPage : ContentPage
                 stack.Add(new Label { Text = route, FontSize = 12, TextColor = muted, LineBreakMode = LineBreakMode.TailTruncation });
 
             var metaParts = new List<string> { t.StartedAtUtc.ToLocalTime().ToString("dd MMM, HH:mm") };
-            if (t.TotalSeconds > 0) metaParts.Add(TripAnalyticsService.FormatDuration(t.TotalSeconds));
+            var driveSec = t.MovingSeconds + t.IdleSeconds;
+            if (t.ParkedOffSeconds >= 60 && driveSec > 0)
+            {
+                metaParts.Add($"Drive {TripAnalyticsService.FormatDuration(driveSec)}");
+                metaParts.Add($"{TripAnalyticsService.FormatDuration(t.ParkedOffSeconds)} off");
+            }
+            else if (t.TotalSeconds > 0)
+            {
+                metaParts.Add(TripAnalyticsService.FormatDuration(t.TotalSeconds));
+            }
             if (t.AvgSpeedKmh > 0) metaParts.Add($"Avg {t.AvgSpeedKmh:0} km/h");
             if (t.MaxSpeedKmh > 0) metaParts.Add($"Max {t.MaxSpeedKmh:0} km/h");
             if (_showAllVehicles && _vehicleNames.TryGetValue(t.VehicleId, out var vn)) metaParts.Add(vn);

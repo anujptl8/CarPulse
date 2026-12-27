@@ -24,7 +24,7 @@
                             <Label x:Name="DistLabel" Text="—" Style="{StaticResource KpiValue}" FontSize="17" />
                         </VerticalStackLayout>
                         <VerticalStackLayout Grid.Column="1">
-                            <Label Text="Total / Moving" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label Text="Drive (Engine ON)" Style="{StaticResource MutedLabel}" FontSize="11" />
                             <Label x:Name="TimeLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13.5" />
                         </VerticalStackLayout>
                         <VerticalStackLayout Grid.Column="2">
@@ -34,16 +34,30 @@
                     </Grid>
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                         <VerticalStackLayout>
-                            <Label Text="Avg / Cruise ≈" Style="{StaticResource MutedLabel}" FontSize="11" />
-                            <Label x:Name="SpeedAvgLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13.5" />
+                            <Label Text="Moving / Idle (ON)" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="MoveIdleLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13" />
                         </VerticalStackLayout>
                         <VerticalStackLayout Grid.Column="1">
+                            <Label Text="Engine Off" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="EngineOffLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13.5" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2">
+                            <Label Text="Avg / Cruise ≈" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="SpeedAvgLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <VerticalStackLayout>
                             <Label Text="Top Speed" Style="{StaticResource MutedLabel}" FontSize="11" />
                             <Label x:Name="SpeedMaxLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13.5" />
                         </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="2">
+                        <VerticalStackLayout Grid.Column="1">
                             <Label Text="Brakes / Accels" Style="{StaticResource MutedLabel}" FontSize="11" />
                             <Label x:Name="EventsLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13.5" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2">
+                            <Label Text="Idle % of Drive" Style="{StaticResource MutedLabel}" FontSize="11" />
+                            <Label x:Name="IdlePctLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13.5" />
                         </VerticalStackLayout>
                     </Grid>
                     <Label x:Name="ElevIdleLabel" Text="" Style="{StaticResource MutedLabel}" FontSize="11.5" />

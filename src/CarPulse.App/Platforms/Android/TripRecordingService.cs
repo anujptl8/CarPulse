@@ -48,6 +48,7 @@ public sealed class TripRecordingService : Service, ILocationListener
     private Java.Lang.Runnable? _tickRunnable;
     private Java.Lang.Runnable? _btDisconnectRunnable;
     private bool _waitingBtReconnect;
+    private DateTime? _btDisconnectedAtUtc;
 
     public static bool HasLocationPermission(Context ctx) =>
         ContextCompat.CheckSelfPermission(ctx, Manifest.Permission.AccessFineLocation) == Permission.Granted ||
@@ -200,11 +201,12 @@ public sealed class TripRecordingService : Service, ILocationListener
             {
                 // 45s grace window prevents ignition-crank Bluetooth blips from splitting one drive.
                 _waitingBtReconnect = true;
+                _btDisconnectedAtUtc = DateTime.UtcNow;
                 _uiHandler ??= new Handler(Looper.MainLooper!);
                 _btDisconnectRunnable = new Java.Lang.Runnable(() =>
                 {
                     if (_isRecording && _waitingBtReconnect)
-                        _ = FinishAndSaveAsync();
+                        _ = FinishAndSaveAsync(endedByBtDisconnect: true);
                 });
                 _uiHandler.PostDelayed(_btDisconnectRunnable, BtDisconnectGraceMs);
                 UpdateNotification();
@@ -378,6 +380,7 @@ public sealed class TripRecordingService : Service, ILocationListener
     private void CancelBtDisconnectGrace()
     {
         _waitingBtReconnect = false;
+        _btDisconnectedAtUtc = null;
         if (_btDisconnectRunnable != null)
         {
             _uiHandler?.RemoveCallbacks(_btDisconnectRunnable);
@@ -405,13 +408,14 @@ public sealed class TripRecordingService : Service, ILocationListener
         mgr.Publish(new LiveTripSnapshot(true, _vehicleId, _vehicleName, _source, _startedAtUtc, _distanceKm, _lastSpeedKmh, _lastAccuracyM, copy));
     }
 
-    private async Task FinishAndSaveAsync()
+    private async Task FinishAndSaveAsync(bool endedByBtDisconnect = false)
     {
         if (!_isRecording)
         {
             StopSelf();
             return;
         }
+        var btCutUtc = endedByBtDisconnect ? _btDisconnectedAtUtc : null;
         _isRecording = false;
         CancelBtDisconnectGrace();
         _tickRunnable = null;
@@ -422,6 +426,14 @@ public sealed class TripRecordingService : Service, ILocationListener
 
         List<TripPoint> captured;
         lock (_ptsLock) captured = [.. _points];
+
+        // Drop stationary GPS fixes captured during the 45s Bluetooth-disconnect grace window
+        // so parked time starts when the car turned off instead of counting as idle.
+        if (btCutUtc.HasValue && captured.Count > 2)
+        {
+            while (captured.Count > 2 && captured[^1].TimestampUtc > btCutUtc.Value && captured[^1].SpeedKmh < 2.0)
+                captured.RemoveAt(captured.Count - 1);
+        }
         TripRecorderManager.DeleteTemp();
 
         var state = IPlatformApplication.Current?.Services.GetService<AppStateService>();

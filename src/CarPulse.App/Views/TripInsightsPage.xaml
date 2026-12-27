@@ -54,7 +54,7 @@
                         <Label x:Name="TopSpeedLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="13.5" />
                     </VerticalStackLayout>
                     <VerticalStackLayout Grid.Row="1" Grid.Column="2">
-                        <Label Text="Idle / Moving" Style="{StaticResource MutedLabel}" FontSize="11" />
+                        <Label Text="Idle (ON) / Moving" Style="{StaticResource MutedLabel}" FontSize="11" />
                         <Label x:Name="IdleTimeLabel" Text="—" FontFamily="OpenSansSemibold" FontSize="12.5" />
                     </VerticalStackLayout>
                 </Grid>
@@ -67,6 +67,7 @@
                     <Label x:Name="LongestLabel" Text="" FontSize="12.5" />
                     <Label x:Name="BusiestLabel" Text="" FontSize="12.5" />
                     <Label x:Name="EventsSummaryLabel" Text="" FontSize="12" Style="{StaticResource MutedLabel}" />
+                    <Label x:Name="IdleOffSummaryLabel" Text="" FontSize="12" Style="{StaticResource MutedLabel}" IsVisible="False" />
                 </VerticalStackLayout>
             </Border>
 

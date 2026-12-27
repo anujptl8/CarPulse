@@ -55,6 +55,7 @@ public sealed class TripSummaryMetrics
     public double TotalSeconds { get; set; }
     public double MovingSeconds { get; set; }
     public double IdleSeconds { get; set; }
+    public double ParkedOffSeconds { get; set; }
     public double AvgSpeedKmh { get; set; }
     public double MovingAvgSpeedKmh { get; set; }
     public double CruisingSpeedKmh { get; set; }
@@ -114,6 +115,7 @@ public sealed class TripPeriodInsights
     public double TotalDistanceKm { get; set; }
     public double TotalMovingSeconds { get; set; }
     public double TotalIdleSeconds { get; set; }
+    public double TotalParkedOffSeconds { get; set; }
     public double AvgTripDistanceKm { get; set; }
     public double WeightedAvgSpeedKmh { get; set; }
     public double TopSpeedKmh { get; set; }

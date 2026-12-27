@@ -94,6 +94,20 @@ public partial class TripInsightsPage : ContentPage
             ? $"Busiest day: {insights.BusiestDay.Value:dd MMM yyyy} ({UnitConverter.FromKm(insights.BusiestDayKm, dUnit):0.#} {dLabel})"
             : string.Empty;
         EventsSummaryLabel.Text = $"Hard brakes: {insights.TotalHardBrakes} · Hard accels: {insights.TotalHardAccels}";
+        var engineOnSec = insights.TotalMovingSeconds + insights.TotalIdleSeconds;
+        if (engineOnSec > 0)
+        {
+            var idlePct = (insights.TotalIdleSeconds / engineOnSec) * 100.0;
+            var parts = new List<string> { $"Idle share: {idlePct:0.#}% of engine-on drive" };
+            if (insights.TotalParkedOffSeconds >= 1)
+                parts.Add($"Engine off (parked): {TripAnalyticsService.FormatDuration(insights.TotalParkedOffSeconds)}");
+            IdleOffSummaryLabel.Text = string.Join(" · ", parts);
+            IdleOffSummaryLabel.IsVisible = true;
+        }
+        else
+        {
+            IdleOffSummaryLabel.IsVisible = false;
+        }
 
         CalendarTitleLabel.Text = $"Driving Calendar · {calMonth:MMM yyyy}";
         CalendarView.Drawable = new TripCalendarDrawable { MonthLocal = calMonth, Days = insights.CalendarDays, IsDark = isDark };
