@@ -101,6 +101,12 @@ public class MainActivity : MauiAppCompatActivity
         HandleDeepLinkIntent(intent);
     }
 
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        Platforms.Android.CompanionDeviceHelper.HandleActivityResult(this, requestCode, resultCode, data);
+    }
+
     public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
     {
         base.OnRequestPermissionsResult(requestCode, permissions, grantResults);

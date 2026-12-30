@@ -13,7 +13,7 @@ using CarPulse.Core.Services;
 
 namespace CarPulse.App.Platforms.Android;
 
-[Service(Name = "com.carpulse.app.TripRecordingService", Exported = false, ForegroundServiceType = ForegroundService.TypeLocation)]
+[Service(Name = "com.carpulse.app.TripRecordingService", Exported = false, ForegroundServiceType = ForegroundService.TypeConnectedDevice | ForegroundService.TypeLocation)]
 public sealed class TripRecordingService : Service, ILocationListener
 {
     public const string ActionStart = "com.carpulse.app.TRIP_START";
@@ -24,6 +24,9 @@ public sealed class TripRecordingService : Service, ILocationListener
     public const string ExtraVehicleName = "vehicle_name";
     public const string ExtraSource = "source";
     public const string ExtraStandstillMin = "standstill_min";
+    public const string ExtraManualStop = "manual_stop";
+
+    public static bool IsRunning { get; private set; }
 
     private const string ChannelId = "carpulse_trips";
     private const int NotificationId = 4102;
@@ -53,6 +56,10 @@ public sealed class TripRecordingService : Service, ILocationListener
     public static bool HasLocationPermission(Context ctx) =>
         ContextCompat.CheckSelfPermission(ctx, Manifest.Permission.AccessFineLocation) == Permission.Granted ||
         ContextCompat.CheckSelfPermission(ctx, Manifest.Permission.AccessCoarseLocation) == Permission.Granted;
+
+    public static bool HasBackgroundLocationPermission(Context ctx) =>
+        !OperatingSystem.IsAndroidVersionAtLeast(29) ||
+        ContextCompat.CheckSelfPermission(ctx, Manifest.Permission.AccessBackgroundLocation) == Permission.Granted;
 
     public static bool IsLocationEnabled(Context ctx)
     {
@@ -106,13 +113,45 @@ public sealed class TripRecordingService : Service, ILocationListener
         }
     }
 
-    public static void Start(Context ctx, string vehicleId, string vehicleName, string source, int standstillMin)
+    public static void RequestIgnoreBatteryOptimizations(Context ctx)
     {
+        if (IsBatteryUnrestricted(ctx)) return;
+        try
+        {
+            var i = new Intent(global::Android.Provider.Settings.ActionRequestIgnoreBatteryOptimizations,
+                global::Android.Net.Uri.Parse($"package:{ctx.PackageName}"));
+            i.SetFlags(ActivityFlags.NewTask);
+            ctx.StartActivity(i);
+        }
+        catch
+        {
+            OpenBatterySettings(ctx);
+        }
+    }
+
+    public static void Start(Context ctx, string vehicleId, string vehicleName, string source, int standstillMin, bool startedFromBackgroundWake = false)
+    {
+        if (!HasLocationPermission(ctx))
+        {
+            AutoStartPreferences.LogEvent($"Skipped ({vehicleName}): location permission missing");
+            if (startedFromBackgroundWake || !MainActivity.IsInForeground)
+                PostTapToStartNotification(ctx, vehicleId, vehicleName, standstillMin);
+            return;
+        }
+
         if (!IsLocationEnabled(ctx))
         {
+            AutoStartPreferences.LogEvent($"Skipped ({vehicleName}): phone Location toggle is OFF");
             // Never post a notification bar alert for GPS-off; prompt on screen instead.
             IPlatformApplication.Current?.Services.GetService<TripRecorderManager>()
                 ?.RequestGpsPrompt(vehicleId, vehicleName, Math.Max(2, standstillMin));
+            return;
+        }
+
+        if ((startedFromBackgroundWake || !MainActivity.IsInForeground) && !HasBackgroundLocationPermission(ctx))
+        {
+            AutoStartPreferences.LogEvent($"Blocked ({vehicleName}): set Location to 'Allow all the time'");
+            PostTapToStartNotification(ctx, vehicleId, vehicleName, standstillMin);
             return;
         }
 
@@ -127,16 +166,23 @@ public sealed class TripRecordingService : Service, ILocationListener
         {
             ctx.StartForegroundService(intent);
         }
-        catch (Exception)
+        catch (ForegroundServiceStartNotAllowedException ex)
         {
+            AutoStartPreferences.LogEvent($"Blocked ({vehicleName}): background start denied ({ex.GetType().Name})");
+            PostTapToStartNotification(ctx, vehicleId, vehicleName, standstillMin);
+        }
+        catch (Exception ex)
+        {
+            AutoStartPreferences.LogEvent($"Start error ({vehicleName}): {ex.Message}");
             PostTapToStartNotification(ctx, vehicleId, vehicleName, standstillMin);
         }
     }
 
-    public static void Stop(Context ctx)
+    public static void Stop(Context ctx, bool isManual = false)
     {
         var intent = new Intent(ctx, typeof(TripRecordingService));
         intent.SetAction(ActionStop);
+        intent.PutExtra(ExtraManualStop, isManual);
         try { ctx.StartService(intent); } catch { }
     }
 
@@ -190,6 +236,11 @@ public sealed class TripRecordingService : Service, ILocationListener
         var action = intent?.Action ?? ActionStart;
         if (action == ActionStop)
         {
+            if (intent?.GetBooleanExtra(ExtraManualStop, false) == true && _isRecording)
+            {
+                AutoStartPreferences.SetManualStopForVehicle(_vehicleId);
+                AutoStartPreferences.LogEvent($"Stopped manually ({_vehicleName})");
+            }
             CancelBtDisconnectGrace();
             _ = FinishAndSaveAsync();
             return StartCommandResult.NotSticky;
@@ -246,11 +297,28 @@ public sealed class TripRecordingService : Service, ILocationListener
             _lastAccuracyM = 0;
             lock (_ptsLock) _points.Clear();
             _isRecording = true;
+            IsRunning = true;
 
             EnsureChannel(this);
             var notif = BuildNotification();
-            StartForeground(NotificationId, notif, ForegroundService.TypeLocation);
+            try
+            {
+                var fgsType = ForegroundService.TypeLocation;
+                if (OperatingSystem.IsAndroidVersionAtLeast(29) && BluetoothDeviceHelper.HasConnectPermission(this))
+                    fgsType |= ForegroundService.TypeConnectedDevice;
+                StartForeground(NotificationId, notif, fgsType);
+            }
+            catch (Exception ex)
+            {
+                _isRecording = false;
+                IsRunning = false;
+                AutoStartPreferences.LogEvent($"StartForeground failed ({_vehicleName}): {ex.Message}");
+                PostTapToStartNotification(this, _vehicleId, _vehicleName, _standstillMin);
+                StopSelf();
+                return StartCommandResult.NotSticky;
+            }
 
+            AutoStartPreferences.LogEvent($"Recording started ({_vehicleName}, {_source})");
             AcquireWakeLock();
             StartLocationUpdates();
             StartTicker();
@@ -417,6 +485,7 @@ public sealed class TripRecordingService : Service, ILocationListener
         }
         var btCutUtc = endedByBtDisconnect ? _btDisconnectedAtUtc : null;
         _isRecording = false;
+        IsRunning = false;
         CancelBtDisconnectGrace();
         _tickRunnable = null;
         _uiHandler?.RemoveCallbacksAndMessages(null);
@@ -483,6 +552,7 @@ public sealed class TripRecordingService : Service, ILocationListener
 
     public override void OnDestroy()
     {
+        IsRunning = false;
         try { _locationManager?.RemoveUpdates(this); } catch { }
         try { if (_wakeLock?.IsHeld == true) _wakeLock.Release(); } catch { }
         _uiHandler?.RemoveCallbacksAndMessages(null);

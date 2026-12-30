@@ -37,6 +37,33 @@ public partial class TripsPage : ContentPage
             await DisplayAlertAsync("Trip Recovered", $"Recovered your interrupted drive ({recovered.DistanceKm:0.##} km).", "OK");
         await LoadAsync();
         RenderLiveState(_recorder.Current);
+        _ = _recorder.CheckActiveBluetoothAndMaybeStartAsync(_state, "Trips Open");
+        _ = MaybePromptBackgroundActivityAsync();
+    }
+
+    private async Task MaybePromptBackgroundActivityAsync()
+    {
+#if ANDROID
+        if (Platforms.Android.AutoStartPreferences.HasPromptedBackgroundSetup) return;
+        var watched = Platforms.Android.AutoStartPreferences.GetWatchedVehicles();
+        if (watched.Count == 0) return;
+
+        var bgLocOk = Platforms.Android.TripRecordingService.HasBackgroundLocationPermission(Platform.AppContext);
+        var batteryOk = Platforms.Android.TripRecordingService.IsBatteryUnrestricted(Platform.AppContext);
+        var cdmOk = Platforms.Android.CompanionDeviceHelper.IsAddressAssociated(Platform.AppContext, watched[0].Address);
+        if (bgLocOk && batteryOk && cdmOk) return;
+
+        Platforms.Android.AutoStartPreferences.HasPromptedBackgroundSetup = true;
+        var open = await DisplayAlertAsync(
+            "Allow Background Auto-Start",
+            "To start trips automatically when you connect to your car's Bluetooth—even when Car Pulse is closed—allow:\n\n• Location: Allow all the time\n• Battery / Background activity: Unrestricted\n• Link your car Bluetooth for background wake",
+            "Set Up Now",
+            "Later");
+        if (open)
+            await Shell.Current.GoToAsync(nameof(TripSettingsPage));
+#else
+        await Task.CompletedTask;
+#endif
     }
 
     private void OnDataChanged() => MainThread.BeginInvokeOnMainThread(async () => await LoadAsync());
@@ -275,7 +302,7 @@ public partial class TripsPage : ContentPage
     {
         if (_recorder.Current.IsRecording)
         {
-            _recorder.StopRecording();
+            _recorder.StopRecording(isManual: true);
             return;
         }
 

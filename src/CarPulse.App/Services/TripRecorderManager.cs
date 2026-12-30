@@ -63,17 +63,91 @@ public sealed class TripRecorderManager
         return p;
     }
 
+    private bool _btCheckInFlight;
+
     public void StartRecording(string vehicleId, string vehicleName, string source = "Manual", int standstillMinutes = 15)
     {
 #if ANDROID
+        Platforms.Android.AutoStartPreferences.ClearManualStopForAddress(
+            Platforms.Android.AutoStartPreferences.GetWatchedVehicles()
+                .FirstOrDefault(v => string.Equals(v.VehicleId, vehicleId, StringComparison.OrdinalIgnoreCase))?.Address);
         Platforms.Android.TripRecordingService.Start(Platform.AppContext, vehicleId, vehicleName, source, standstillMinutes);
 #endif
     }
 
-    public void StopRecording()
+    public void StopRecording(bool isManual = true)
     {
 #if ANDROID
-        Platforms.Android.TripRecordingService.Stop(Platform.AppContext);
+        Platforms.Android.TripRecordingService.Stop(Platform.AppContext, isManual);
+#endif
+    }
+
+    /// <summary>
+    /// Checks whether any configured auto-record vehicle is ALREADY connected via Bluetooth
+    /// (Headset/HFP, A2DP, GATT, or classic BT) when the app starts, resumes, or opens Trips.
+    /// </summary>
+    public async Task<bool> CheckActiveBluetoothAndMaybeStartAsync(AppStateService state, string triggerReason)
+    {
+#if ANDROID
+        if (_btCheckInFlight || Current.IsRecording || Platforms.Android.TripRecordingService.IsRunning)
+            return false;
+
+        _btCheckInFlight = true;
+        try
+        {
+            var watched = Platforms.Android.AutoStartPreferences.GetWatchedVehicles();
+            if (watched.Count == 0)
+            {
+                await state.SyncBluetoothWatchListAsync();
+                watched = Platforms.Android.AutoStartPreferences.GetWatchedVehicles();
+            }
+            if (watched.Count == 0) return false;
+            if (!Platforms.Android.BluetoothDeviceHelper.HasConnectPermission(Platform.AppContext)) return false;
+
+            var active = await Platforms.Android.BluetoothDeviceHelper.FindConnectedWatchedVehicleAsync(Platform.AppContext, watched);
+            if (active == null) return false;
+
+            if (Platforms.Android.AutoStartPreferences.IsManuallyStoppedForAddress(active.Vehicle.Address))
+                return false;
+
+            if (Current.IsRecording || Platforms.Android.TripRecordingService.IsRunning)
+                return false;
+
+            if (!Platforms.Android.TripRecordingService.HasLocationPermission(Platform.AppContext))
+            {
+                Platforms.Android.AutoStartPreferences.LogEvent($"{triggerReason}: {active.Vehicle.VehicleName} ({active.Profile}) connected, location permission missing");
+                return false;
+            }
+
+            if (!Platforms.Android.TripRecordingService.IsLocationEnabled(Platform.AppContext))
+            {
+                Platforms.Android.AutoStartPreferences.LogEvent($"{triggerReason}: {active.Vehicle.VehicleName} ({active.Profile}) connected, Location OFF → prompting");
+                RequestGpsPrompt(active.Vehicle.VehicleId, active.Vehicle.VehicleName, active.Vehicle.StandstillMinutes);
+                return false;
+            }
+
+            Platforms.Android.AutoStartPreferences.LogEvent($"{triggerReason}: {active.Vehicle.VehicleName} ({active.Profile}) already connected → starting");
+            Platforms.Android.TripRecordingService.Start(
+                Platform.AppContext,
+                active.Vehicle.VehicleId,
+                active.Vehicle.VehicleName,
+                "AutoBT",
+                active.Vehicle.StandstillMinutes,
+                startedFromBackgroundWake: false);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Platforms.Android.AutoStartPreferences.LogEvent($"{triggerReason}: BT check error ({ex.Message})");
+            return false;
+        }
+        finally
+        {
+            _btCheckInFlight = false;
+        }
+#else
+        await Task.CompletedTask;
+        return false;
 #endif
     }
 

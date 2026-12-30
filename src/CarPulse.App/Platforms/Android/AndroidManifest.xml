@@ -8,7 +8,7 @@
 	<uses-permission android:name="android.permission.USE_BIOMETRIC" />
 	<!-- Required only when user enables local Maintenance Reminder Notifications. -->
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-	<!-- Restores daily offline reminder alarm after device reboot. -->
+	<!-- Restores daily offline reminder alarm and Bluetooth presence monitoring after device reboot. -->
 	<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 	<!-- Required only when user confirms installing a downloaded app update APK. -->
 	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -18,11 +18,18 @@
 	<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
 	<uses-permission android:name="android.permission.WAKE_LOCK" />
+	<!-- Allows asking Android to keep background trip auto-start unrestricted. -->
+	<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 	<!-- Required only when user enables auto-record on vehicle Bluetooth connect. -->
 	<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
 	<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
 	<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+	<uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE" />
+	<uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
+	<uses-permission android:name="android.permission.REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
 	<uses-feature android:name="android.hardware.location.gps" android:required="false" />
 	<uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+	<uses-feature android:name="android.software.companion_device_setup" android:required="false" />
 </manifest>

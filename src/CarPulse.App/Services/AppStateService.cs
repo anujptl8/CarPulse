@@ -204,9 +204,25 @@ public sealed class AppStateService
         }
     }
 
+    public async Task SyncBluetoothWatchListAsync()
+    {
+#if ANDROID
+        try
+        {
+            var all = await Database.GetVehiclesAsync();
+            Platforms.Android.AutoStartPreferences.SaveWatchedVehicles(all);
+            Platforms.Android.CompanionDeviceHelper.StartObservingAllWatched(Platform.AppContext);
+        }
+        catch { }
+#else
+        await Task.CompletedTask;
+#endif
+    }
+
     public void NotifyDataChanged(bool dataMutated = true)
     {
         DataChanged?.Invoke();
+        _ = SyncBluetoothWatchListAsync();
         _ = SyncWidgetAndRemindersAsync();
         if (dataMutated && Settings.AutoBackupEnabled)
             ScheduleAutoBackup();

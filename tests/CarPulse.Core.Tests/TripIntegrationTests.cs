@@ -327,4 +327,29 @@ public class TripIntegrationTests
         Assert.InRange(mergedShort.ParkedOffSeconds, 85, 95);
         Assert.InRange(mergedShort.IdleSeconds, 50, 70);
     }
+
+    [Fact]
+    public void AnalyzeTrack_ShortDriveWithZigZagOrDropout_NeverReportsAvgAboveMaxSpeed()
+    {
+        var t0 = new DateTime(2026, 12, 30, 13, 0, 0, DateTimeKind.Utc);
+        var pts = new List<TripPoint>();
+        double lat = 19.650;
+        double lon = 73.140;
+
+        // 2m 30s drive with hardware speed <= 49 km/h and east-west multipath zig-zag
+        for (int i = 0; i <= 15; i++)
+        {
+            lat += 0.0012;
+            lon += (i % 2 == 0 ? 0.00025 : -0.00025);
+            pts.Add(new TripPoint { TimestampUtc = t0.AddSeconds(i * 10), Lat = lat, Lon = lon, SpeedKmh = 49, AccuracyM = 8 });
+        }
+
+        // Add a 90s GPS dropout moving 1.1 km (previously clamped dt to 60s -> inflated avg speed!)
+        pts.Add(new TripPoint { TimestampUtc = t0.AddSeconds(240), Lat = lat + 0.010, Lon = lon, SpeedKmh = 48, AccuracyM = 8 });
+
+        var m = TripAnalyticsService.AnalyzeTrack(pts);
+        Assert.True(m.MaxSpeedKmh <= 49.1);
+        Assert.True(m.AvgSpeedKmh <= m.MaxSpeedKmh, $"Avg {m.AvgSpeedKmh} exceeded Max {m.MaxSpeedKmh}");
+        Assert.True(m.MovingAvgSpeedKmh <= m.MaxSpeedKmh, $"MovingAvg {m.MovingAvgSpeedKmh} exceeded Max {m.MaxSpeedKmh}");
+    }
 }

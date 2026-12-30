@@ -95,6 +95,7 @@ public static class TripAnalyticsService
         var cruiseBuckets = new Dictionary<int, double>(); // 5 km/h bucket -> seconds
 
         double totalDistM = 0;
+        double measuredDistM = 0;
         double movingSec = 0;
         double idleSec = 0;
         double parkedOffSec = 0;
@@ -202,9 +203,20 @@ public static class TripAnalyticsService
 
             var smoothedSpeed = gpsSpd < idleSpeedKmh ? gpsSpd : (prevSpeedKmh * 0.35 + medianSpd * 0.65);
 
-            var clampedDt = Math.Min(dt, 60);
-            var segKm = segDistM / 1000.0;
+            // Use exact dt (already < 120s) so a 61–119s gap never inflates implied speed.
+            var clampedDt = dt;
+            var segMeasuredM = segDistM;
+            // When hardware Doppler speed is present, clamp GPS multipath zig-zag so distance
+            // stays consistent with real speed on short drives.
+            if (cur.SpeedKmh > 0.1 || prev.SpeedKmh > 0.1)
+            {
+                var maxPhysicalM = (Math.Max(cur.SpeedKmh, prev.SpeedKmh) / 3.6) * dt * 1.15 + 6.0;
+                if (segMeasuredM > maxPhysicalM)
+                    segMeasuredM = maxPhysicalM;
+            }
+            var segKm = segMeasuredM / 1000.0;
             totalDistM += segDistM;
+            measuredDistM += segMeasuredM;
 
             if (smoothedSpeed >= idleSpeedKmh)
             {
@@ -337,20 +349,30 @@ public static class TripAnalyticsService
         var totalSec = Math.Max(0, (points[^1].TimestampUtc - points[0].TimestampUtc).TotalSeconds);
         var driveSec = movingSec + idleSec;
         var distKm = totalDistM / 1000.0;
+        var measuredKm = measuredDistM / 1000.0;
         var cruising = cruiseBuckets.Count > 0
             ? cruiseBuckets.OrderByDescending(kv => kv.Value).First().Key
-            : (movingSec > 0 ? distKm / (movingSec / 3600.0) : 0);
+            : (movingSec > 0 ? measuredKm / (movingSec / 3600.0) : 0);
 
         metrics.DistanceKm = Math.Round(distKm, 2);
         metrics.TotalSeconds = Math.Round(totalSec, 1);
         metrics.MovingSeconds = Math.Round(movingSec, 1);
         metrics.IdleSeconds = Math.Round(idleSec, 1);
         metrics.ParkedOffSeconds = Math.Round(parkedOffSec, 1);
-        // Avg speed uses Engine-ON drive time (Moving + Idle ON), excluding engine-off shopping/parked gaps.
-        metrics.AvgSpeedKmh = driveSec > 0 ? Math.Round(distKm / (driveSec / 3600.0), 1) : 0;
-        metrics.MovingAvgSpeedKmh = movingSec > 0 ? Math.Round(distKm / (movingSec / 3600.0), 1) : 0;
+        // Avg speed uses measured Engine-ON segments (never dropout gaps or zig-zag noise),
+        // and can never physically exceed top speed.
+        var avgSpd = driveSec > 0 ? Math.Round(measuredKm / (driveSec / 3600.0), 1) : 0;
+        var movAvgSpd = movingSec > 0 ? Math.Round(measuredKm / (movingSec / 3600.0), 1) : 0;
+        var roundedMax = Math.Round(maxSpeed, 1);
+        if (roundedMax > 0)
+        {
+            avgSpd = Math.Min(avgSpd, roundedMax);
+            movAvgSpd = Math.Min(movAvgSpd, roundedMax);
+        }
+        metrics.AvgSpeedKmh = avgSpd;
+        metrics.MovingAvgSpeedKmh = movAvgSpd;
         metrics.CruisingSpeedKmh = Math.Round(cruising, 0);
-        metrics.MaxSpeedKmh = Math.Round(maxSpeed, 1);
+        metrics.MaxSpeedKmh = roundedMax;
         metrics.ElevationGainM = Math.Round(elevGain, 0);
         metrics.ElevationLossM = Math.Round(elevLoss, 0);
 
@@ -438,7 +460,8 @@ public static class TripAnalyticsService
             idleSec = Math.Max(0, Math.Round(earlier.IdleSeconds + later.IdleSeconds, 1));
         var driveSec = metrics.MovingSeconds + idleSec;
         var distKm = metrics.DistanceKm > 0 ? metrics.DistanceKm : Math.Round(earlier.DistanceKm + later.DistanceKm, 2);
-        var avgSpeed = driveSec > 0 ? Math.Round(distKm / (driveSec / 3600.0), 1) : metrics.AvgSpeedKmh;
+        var avgSpeed = metrics.AvgSpeedKmh;
+        if (metrics.MaxSpeedKmh > 0) avgSpeed = Math.Min(avgSpeed, metrics.MaxSpeedKmh);
 
         var mergedNotes = string.Join("\n", new[] { earlier.Notes, later.Notes }
             .Where(s => !string.IsNullOrWhiteSpace(s))

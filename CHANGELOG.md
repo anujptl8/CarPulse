@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.9.3
+
+- **Automatic Bluetooth trip recording in the background:** Linked car Bluetooth devices can now wake Car Pulse and start recording GPS trips even when the app is closed, using Android's official background device wake feature (requires Location set to "Allow all the time", unrestricted background battery, and your phone's Location switch turned on).
+- **Detects already-connected car Bluetooth:** Opening or returning to Car Pulse (or the Trips tab) now checks if your car Bluetooth is already connected—across hands-free, audio, and standard Bluetooth—and starts recording right away, while respecting manual stops until Bluetooth reconnects.
+- **Background Auto-Start Checklist & activity log:** Added a live checklist in Trip Settings with one-tap buttons for allowing background activity, linking car Bluetooth wake, permissions, a manual "Check BT Now" button, and a recent activity log to see why any trip did or didn't auto-start.
+- **Fixed average speed higher than top speed:** Fixed GPS zig-zag and short signal gaps inflating average speed above top speed on short drives.
+
 ## v3.9.2
 
 - **Engine Off vs Idle time:** When short drives are clubbed together, the parked time between them (from when you turned the car off until you started it again) now shows separately as **Engine Off** instead of looking like idling.

@@ -7,27 +7,44 @@
     <ScrollView>
         <VerticalStackLayout Padding="14,10,14,32" Spacing="12">
 
-            <!-- Recording & Auto-Start -->
+            <!-- Background Auto-Start Health Checklist -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="10">
-                    <Label Text="Recording &amp; Permissions" Style="{StaticResource SectionTitle}" />
-                    <Label Text="For automatic Bluetooth trip recording while the app is closed, grant Location ('Allow all the time'), Bluetooth, and Notifications."
-                           Style="{StaticResource MutedLabel}" FontSize="12" />
+                    <Label Text="Background Auto-Start Checklist" Style="{StaticResource SectionTitle}" />
+                    <Label Text="To start GPS trips automatically on car Bluetooth—even when Car Pulse is closed—every item below should be green. (Your phone's Location switch must also stay ON; Android blocks apps from flipping it silently.)"
+                           Style="{StaticResource MutedLabel}" FontSize="11.5" />
+
+                    <VerticalStackLayout x:Name="ChecklistStack" Spacing="7" />
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button x:Name="AllowBgBtn" Text="Allow Background" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnBatterySettingsClicked" />
+                        <Button x:Name="LinkBtBtn" Grid.Column="1" Text="Link Car BT Wake" FontSize="12" Clicked="OnLinkCompanionClicked" />
+                    </Grid>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Button Text="Grant Location" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnGrantLocationClicked" />
                         <Button Grid.Column="1" Text="Grant Bluetooth" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnGrantBluetoothClicked" />
                     </Grid>
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Label x:Name="BatteryStatusLabel" Text="Background battery: checking…" Style="{StaticResource MutedLabel}" FontSize="12" VerticalOptions="Center" />
-                        <Button Grid.Column="1" Text="Battery Settings" Style="{StaticResource SecondaryButton}" FontSize="11.5" Padding="10,5" MinimumHeightRequest="34" Clicked="OnBatterySettingsClicked" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Check BT Now" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnCheckBtNowClicked" />
+                        <Button Grid.Column="1" Text="My Garage" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnOpenGarageClicked" />
                     </Grid>
-                    <Button Text="Configure Vehicle Bluetooth in My Garage" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnOpenGarageClicked" />
                     <Grid ColumnDefinitions="*,90" ColumnSpacing="8">
                         <Label Text="Default standstill auto-stop (min)" VerticalOptions="Center" FontSize="13" />
                         <Border Grid.Column="1" Style="{StaticResource InputBox}">
                             <Entry x:Name="StandstillEntry" Keyboard="Numeric" Text="15" />
                         </Border>
                     </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Recent Auto-Start Events (Diagnostics) -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Recent Auto-Start Activity" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="Clear" FontSize="11" Padding="10,4" MinimumHeightRequest="30" Style="{StaticResource SecondaryButton}" Clicked="OnClearLogClicked" />
+                    </Grid>
+                    <VerticalStackLayout x:Name="AutoStartLogStack" Spacing="3" />
                 </VerticalStackLayout>
             </Border>
 

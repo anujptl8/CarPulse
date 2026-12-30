@@ -742,6 +742,7 @@ public partial class VehicleEditorPage : ContentPage
             v.Notes = NotesEditor.Text?.Trim() ?? string.Empty;
 
             await _state.Database.SaveVehicleAsync(v);
+            await _state.SyncBluetoothWatchListAsync();
 
             if (!string.IsNullOrWhiteSpace(_originalPhotoPath) && _originalPhotoPath != _photoPath)
                 _state.Attachments.TryDelete(_originalPhotoPath);
@@ -759,6 +760,28 @@ public partial class VehicleEditorPage : ContentPage
             {
                 _state.NotifyDataChanged();
             }
+
+#if ANDROID
+            if (v.AutoRecordOnBluetooth && !string.IsNullOrWhiteSpace(v.BluetoothDeviceAddress))
+            {
+                var bgLocOk = Platforms.Android.TripRecordingService.HasBackgroundLocationPermission(Platform.AppContext);
+                var batOk = Platforms.Android.TripRecordingService.IsBatteryUnrestricted(Platform.AppContext);
+                var cdmOk = Platforms.Android.CompanionDeviceHelper.IsAddressAssociated(Platform.AppContext, v.BluetoothDeviceAddress);
+                if (!bgLocOk || !batOk || !cdmOk)
+                {
+                    var setup = await DisplayAlertAsync(
+                        "Enable Background Auto-Start",
+                        $"To start recording automatically whenever {v.Name} connects—even with Car Pulse closed—finish the quick background checklist in Trip Settings.",
+                        "Open Checklist",
+                        "Later");
+                    if (setup)
+                    {
+                        await Shell.Current.GoToAsync($"../{nameof(TripSettingsPage)}");
+                        return;
+                    }
+                }
+            }
+#endif
 
             await Shell.Current.GoToAsync("..");
         }

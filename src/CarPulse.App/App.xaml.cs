@@ -36,8 +36,10 @@ public partial class App : Application
         {
             _shell = new AppShell(_state);
             _mainWindow = new Window(_shell);
+            _ = _state.SyncBluetoothWatchListAsync();
             _ = _state.SyncWidgetAndRemindersAsync();
             _ = WaitAndPromptUpdateAsync();
+            _ = CheckAutoStartBluetoothAsync("App Open");
         }
         _mainWindow.Resumed += OnWindowResumed;
         return _mainWindow;
@@ -55,6 +57,10 @@ public partial class App : Application
         else if (_recorder.PendingGps != null)
         {
             _ = ShowGpsDialogIfNeededAsync();
+        }
+        else
+        {
+            _ = CheckAutoStartBluetoothAsync("App Resume");
         }
         _ = WaitAndPromptUpdateAsync();
     }
@@ -108,8 +114,10 @@ public partial class App : Application
         if (_mainWindow != null)
             _mainWindow.Page = _shell;
 
+        _ = _state.SyncBluetoothWatchListAsync();
         _ = _state.SyncWidgetAndRemindersAsync();
         _ = WaitAndPromptUpdateAsync();
+        _ = CheckAutoStartBluetoothAsync("App Unlock");
 
         var route = MainActivity.ConsumePendingDeepLink();
         if (route != null)
@@ -121,6 +129,16 @@ public partial class App : Application
                     await Shell.Current.GoToAsync(route);
             });
         }
+    }
+
+    private async Task CheckAutoStartBluetoothAsync(string reason)
+    {
+        try
+        {
+            await _state.SyncBluetoothWatchListAsync();
+            await _recorder.CheckActiveBluetoothAndMaybeStartAsync(_state, reason);
+        }
+        catch { }
     }
 
     private Task WaitAndPromptUpdateAsync() => MainThread.InvokeOnMainThreadAsync(async () =>

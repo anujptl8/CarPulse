@@ -1,12 +1,16 @@
 using Android.App;
 using Android.Bluetooth;
 using Android.Content;
-using CarPulse.App.Data;
 
 namespace CarPulse.App.Platforms.Android;
 
 [BroadcastReceiver(Name = "com.carpulse.app.BluetoothTripReceiver", Enabled = true, Exported = true)]
-[IntentFilter([BluetoothDevice.ActionAclConnected, BluetoothDevice.ActionAclDisconnected])]
+[IntentFilter([
+    BluetoothDevice.ActionAclConnected,
+    BluetoothDevice.ActionAclDisconnected,
+    BluetoothHeadset.ActionConnectionStateChanged,
+    BluetoothA2dp.ActionConnectionStateChanged
+])]
 public sealed class BluetoothTripReceiver : BroadcastReceiver
 {
     public override void OnReceive(Context? context, Intent? intent)
@@ -14,7 +18,7 @@ public sealed class BluetoothTripReceiver : BroadcastReceiver
         if (context == null || intent?.Action == null) return;
         if (!BluetoothDeviceHelper.HasConnectPermission(context)) return;
 
-        BluetoothDevice? device = null;
+        BluetoothDevice? device;
         try
         {
             device = intent.GetParcelableExtra(BluetoothDevice.ExtraDevice, Java.Lang.Class.FromType(typeof(BluetoothDevice))) as BluetoothDevice;
@@ -24,35 +28,35 @@ public sealed class BluetoothTripReceiver : BroadcastReceiver
         var address = device?.Address;
         if (string.IsNullOrWhiteSpace(address)) return;
 
-        var pending = GoAsync();
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var db = new CarPulseDatabase();
-                var vehicles = await db.GetVehiclesAsync();
-                var match = vehicles.FirstOrDefault(v =>
-                    v.AutoRecordOnBluetooth &&
-                    string.Equals(v.BluetoothDeviceAddress, address, StringComparison.OrdinalIgnoreCase));
-                if (match == null) return;
+        var match = AutoStartPreferences.FindByAddress(address);
+        if (match == null) return;
 
-                if (intent.Action == BluetoothDevice.ActionAclConnected)
-                {
-                    if (TripRecordingService.HasLocationPermission(context))
-                        TripRecordingService.Start(context, match.Id, match.Name, "AutoBT", match.AutoStopStandstillMinutes);
-                    else
-                        TripRecordingService.PostTapToStartNotification(context, match.Id, match.Name, match.AutoStopStandstillMinutes);
-                }
-                else if (intent.Action == BluetoothDevice.ActionAclDisconnected)
-                {
-                    TripRecordingService.RequestBtDisconnect(context);
-                }
-            }
-            catch { }
-            finally
-            {
-                pending?.Finish();
-            }
-        });
+        var action = intent.Action;
+        bool isConnectedEvent = action == BluetoothDevice.ActionAclConnected;
+        bool isDisconnectedEvent = action == BluetoothDevice.ActionAclDisconnected;
+        var profileTag = "ACL";
+
+        if (action == BluetoothHeadset.ActionConnectionStateChanged || action == BluetoothA2dp.ActionConnectionStateChanged)
+        {
+            profileTag = action == BluetoothHeadset.ActionConnectionStateChanged ? "HFP" : "A2DP";
+            var state = intent.GetIntExtra(BluetoothProfile.ExtraState, -1);
+            isConnectedEvent = state == (int)ProfileState.Connected;
+            isDisconnectedEvent = state == (int)ProfileState.Disconnected;
+        }
+
+        if (isConnectedEvent)
+        {
+            AutoStartPreferences.ClearManualStopForAddress(match.Address);
+            AutoStartPreferences.LogEvent($"{profileTag} connected ({match.VehicleName})");
+            if (!TripRecordingService.IsRunning)
+                TripRecordingService.Start(context, match.VehicleId, match.VehicleName, "AutoBT", match.StandstillMinutes, startedFromBackgroundWake: true);
+        }
+        else if (isDisconnectedEvent)
+        {
+            AutoStartPreferences.ClearManualStopForAddress(match.Address);
+            AutoStartPreferences.LogEvent($"{profileTag} disconnected ({match.VehicleName})");
+            if (TripRecordingService.IsRunning)
+                TripRecordingService.RequestBtDisconnect(context);
+        }
     }
 }

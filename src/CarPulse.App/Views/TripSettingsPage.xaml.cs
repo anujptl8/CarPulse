@@ -7,12 +7,14 @@ namespace CarPulse.App.Views;
 public partial class TripSettingsPage : ContentPage
 {
     private readonly AppStateService _state;
+    private readonly TripRecorderManager _recorder;
     private bool _loading;
 
-    public TripSettingsPage(AppStateService state)
+    public TripSettingsPage(AppStateService state, TripRecorderManager recorder)
     {
         InitializeComponent();
         _state = state;
+        _recorder = recorder;
     }
 
     protected override async void OnAppearing()
@@ -28,18 +30,66 @@ public partial class TripSettingsPage : ContentPage
         LookupPlacesSwitch.IsToggled = s.TripLookupPlaceNames;
         HidePrivacySwitch.IsToggled = s.TripHidePrivacyZonesInApp;
         _loading = false;
-        RefreshBatteryStatus();
+        await _state.SyncBluetoothWatchListAsync();
+        RefreshAutoStartChecklist();
+        RefreshAutoStartLog();
         await LoadSavedPlacesAsync();
         await LoadZonesAsync();
     }
 
-    private void RefreshBatteryStatus()
+    private void RefreshAutoStartChecklist()
     {
+        ChecklistStack.Children.Clear();
 #if ANDROID
-        var ok = Platforms.Android.TripRecordingService.IsBatteryUnrestricted(Platform.AppContext);
-        BatteryStatusLabel.Text = ok
-            ? "Background battery: Unrestricted"
-            : "Background battery: Optimized (may stop recording)";
+        var ctx = Platform.AppContext;
+        var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        var watched = Platforms.Android.AutoStartPreferences.GetWatchedVehicles();
+        var hasCarBt = watched.Count > 0;
+        var btPerm = Platforms.Android.BluetoothDeviceHelper.HasConnectPermission(ctx);
+        var bgLoc = Platforms.Android.TripRecordingService.HasBackgroundLocationPermission(ctx);
+        var batOk = Platforms.Android.TripRecordingService.IsBatteryUnrestricted(ctx);
+        var notifOk = Platforms.Android.LocalNotificationService.HasPermission(ctx);
+        var cdmOk = hasCarBt && watched.All(w => Platforms.Android.CompanionDeviceHelper.IsAddressAssociated(ctx, w.Address));
+
+        void AddRow(bool ok, string title, string detail)
+        {
+            var color = ok
+                ? (isDark ? Color.FromArgb("#34D399") : Color.FromArgb("#047857"))
+                : (isDark ? Color.FromArgb("#FBBF24") : Color.FromArgb("#B45309"));
+            var bg = isDark ? Color.FromArgb("#172338") : Color.FromArgb("#F1F5F9");
+            var row = new Grid { ColumnDefinitions = [new ColumnDefinition(22), new ColumnDefinition(GridLength.Star)], ColumnSpacing = 6 };
+            row.Add(new Label { Text = ok ? "✓" : "⚠", TextColor = color, FontFamily = "OpenSansSemibold", FontSize = 14, VerticalOptions = LayoutOptions.Center, HorizontalTextAlignment = TextAlignment.Center }, 0, 0);
+            var col = new VerticalStackLayout { Spacing = 1 };
+            col.Add(new Label { Text = title, FontSize = 12.5, FontFamily = "OpenSansSemibold" });
+            col.Add(new Label { Text = detail, FontSize = 11, TextColor = color });
+            row.Add(col, 1, 0);
+            ChecklistStack.Children.Add(new Border { BackgroundColor = bg, StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 10 }, Padding = new Thickness(9, 6), Content = row });
+        }
+
+        AddRow(hasCarBt, "Car Bluetooth configured", hasCarBt ? string.Join(", ", watched.Select(w => w.VehicleName)) : "Pick your car BT in My Garage → Edit");
+        AddRow(btPerm, "Bluetooth permission", btPerm ? "Allowed" : "Tap 'Grant Bluetooth'");
+        AddRow(bgLoc, "Location (Allow all the time)", bgLoc ? "Allowed for background GPS" : "Required — tap 'Grant Location'");
+        AddRow(batOk, "Background battery / activity", batOk ? "Unrestricted" : "Optimized — tap 'Allow Background'");
+        AddRow(cdmOk, "Background car wake (Companion Device)", cdmOk ? "Linked & observing" : (hasCarBt ? "Tap 'Link Car BT Wake' below" : "Pick a car BT device first"));
+        AddRow(notifOk, "Notifications", notifOk ? "Allowed (shows live trip)" : "Needed for background recording bar");
+
+        AllowBgBtn.Text = batOk ? "Battery Settings" : "Allow Background";
+        LinkBtBtn.Text = cdmOk ? "BT Wake Linked" : "Link Car BT Wake";
+#endif
+    }
+
+    private void RefreshAutoStartLog()
+    {
+        AutoStartLogStack.Children.Clear();
+#if ANDROID
+        var events = Platforms.Android.AutoStartPreferences.GetRecentEvents();
+        if (events.Count == 0)
+        {
+            AutoStartLogStack.Children.Add(new Label { Text = "No auto-start events recorded yet.", Style = (Style)Application.Current!.Resources["MutedLabel"], FontSize = 11.5 });
+            return;
+        }
+        foreach (var e in events)
+            AutoStartLogStack.Children.Add(new Label { Text = e, Style = (Style)Application.Current!.Resources["MutedLabel"], FontSize = 11 });
 #endif
     }
 
@@ -219,14 +269,69 @@ public partial class TripSettingsPage : ContentPage
         if (fg == PermissionStatus.Granted)
         {
             var bg = await Permissions.RequestAsync<Permissions.LocationAlways>();
-            await DisplayAlertAsync("Location", bg == PermissionStatus.Granted ? "Background location granted." : "Foreground location granted. For auto-record while closed, pick 'Allow all the time' in Android App Info → Permissions → Location.", "OK");
+            await DisplayAlertAsync("Location", bg == PermissionStatus.Granted ? "Background location granted ('Allow all the time')." : "Foreground location granted. For auto-record while closed, pick 'Allow all the time' in Android App Info → Permissions → Location.", "OK");
         }
+        RefreshAutoStartChecklist();
     }
 
     private async void OnGrantBluetoothClicked(object? sender, EventArgs e)
     {
         var ok = await Permissions.RequestAsync<Permissions.Bluetooth>();
         await DisplayAlertAsync("Bluetooth", ok == PermissionStatus.Granted ? "Bluetooth permission granted." : "Bluetooth permission denied. Auto-record on connect requires it.", "OK");
+        RefreshAutoStartChecklist();
+    }
+
+    private async void OnLinkCompanionClicked(object? sender, EventArgs e)
+    {
+#if ANDROID
+        await _state.SyncBluetoothWatchListAsync();
+        var watched = Platforms.Android.AutoStartPreferences.GetWatchedVehicles();
+        if (watched.Count == 0)
+        {
+            await DisplayAlertAsync("No Car Bluetooth", "Enable Auto-record and select your car's Bluetooth device in My Garage → Edit first.", "OK");
+            return;
+        }
+        if (MainActivity.Current == null) return;
+
+        var target = watched[0];
+        if (watched.Count > 1)
+        {
+            var names = watched.Select(w => w.VehicleName).ToArray();
+            var picked = await DisplayActionSheetAsync("Link Vehicle for Background Wake", "Cancel", null, names);
+            var idx = Array.IndexOf(names, picked);
+            if (idx < 0) return;
+            target = watched[idx];
+        }
+
+        var (ok, msg) = await Platforms.Android.CompanionDeviceHelper.RequestAssociateAsync(
+            MainActivity.Current, target.Address, target.VehicleName);
+        await DisplayAlertAsync(ok ? "Linked" : "Not Linked", msg, "OK");
+        RefreshAutoStartChecklist();
+        RefreshAutoStartLog();
+#else
+        await Task.CompletedTask;
+#endif
+    }
+
+    private async void OnCheckBtNowClicked(object? sender, EventArgs e)
+    {
+        await _state.SyncBluetoothWatchListAsync();
+        var started = await _recorder.CheckActiveBluetoothAndMaybeStartAsync(_state, "Manual Check");
+        RefreshAutoStartLog();
+        if (started)
+            await DisplayAlertAsync("Recording Started", "Detected your car's active Bluetooth connection and started recording.", "OK");
+        else if (_recorder.Current.IsRecording)
+            await DisplayAlertAsync("Already Recording", "A trip is already being recorded.", "OK");
+        else if (_recorder.PendingGps == null)
+            await DisplayAlertAsync("Not Connected", "No configured car Bluetooth device appears connected right now. Check the activity log below for details.", "OK");
+    }
+
+    private void OnClearLogClicked(object? sender, EventArgs e)
+    {
+#if ANDROID
+        Platforms.Android.AutoStartPreferences.ClearEvents();
+#endif
+        RefreshAutoStartLog();
     }
 
     private async void OnAddSavedPlaceHereClicked(object? sender, EventArgs e)
@@ -254,7 +359,7 @@ public partial class TripSettingsPage : ContentPage
     private void OnBatterySettingsClicked(object? sender, EventArgs e)
     {
 #if ANDROID
-        Platforms.Android.TripRecordingService.OpenBatterySettings(Platform.AppContext);
+        Platforms.Android.TripRecordingService.RequestIgnoreBatteryOptimizations(Platform.AppContext);
 #endif
     }
 
