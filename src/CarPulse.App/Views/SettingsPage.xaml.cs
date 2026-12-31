@@ -101,6 +101,16 @@ public partial class SettingsPage : ContentPage
         UpdateCard.IsVisible = true;
         UpdateVersionBadge.Text = $"v{currentVer} → v{update.LatestVersion}";
 
+        var notes = ChangelogParser.FormatReleaseNotes(update.ReleaseNotes, maxChars: 1400);
+        UpdateNotesHeaderLabel.Text = $"What's new in v{update.LatestVersion}";
+        UpdateNotesLabel.Text = string.IsNullOrWhiteSpace(notes)
+            ? "No release notes included for this update."
+            : notes;
+        UpdateNotesBox.IsVisible = true;
+
+        var isPostponed = AppUpdateChecker.IsPostponed(_updater.PostponedUntilUtc, DateTime.UtcNow);
+        UpdatePostponeBtn.IsVisible = _updater.DownloadPhase == UpdateDownloadPhase.Idle && !isPostponed;
+
         switch (_updater.DownloadPhase)
         {
             case UpdateDownloadPhase.Downloading:
@@ -135,13 +145,23 @@ public partial class SettingsPage : ContentPage
                 break;
             default:
                 var sizeText = update.AssetSizeBytes > 0 ? $" · {update.AssetSizeBytes / (1024.0 * 1024.0):0.0} MB" : string.Empty;
-                UpdateStatusLabel.Text = $"Current v{currentVer} · Latest v{update.LatestVersion}{sizeText}";
+                var postponeNote = isPostponed ? " · Postponed" : string.Empty;
+                UpdateStatusLabel.Text = $"Current v{currentVer} · Latest v{update.LatestVersion}{sizeText}{postponeNote}";
                 UpdateProgressBar.IsVisible = false;
                 UpdateActionBtn.Text = "Update Now";
                 UpdateActionBtn.IsEnabled = true;
                 break;
         }
     }
+
+    private void OnPostponeUpdateClicked(object? sender, EventArgs e)
+    {
+        _updater.PostponeUpdate();
+        RefreshUpdateCard();
+    }
+
+    private async void OnOpenChangelogClicked(object? sender, EventArgs e) =>
+        await Shell.Current.GoToAsync(nameof(ChangelogPage));
 
     private async void OnUpdateNowClicked(object? sender, EventArgs e)
     {
@@ -167,13 +187,17 @@ public partial class SettingsPage : ContentPage
             switch (result.Status)
             {
                 case UpdateCheckStatus.UpdateAvailable when result.Update != null:
+                    var notesPreview = ChangelogParser.FormatReleaseNotes(result.Update.ReleaseNotes, maxChars: 700);
+                    var notesBlock = string.IsNullOrWhiteSpace(notesPreview) ? string.Empty : $"\n\nWhat's new:\n{notesPreview}";
                     var downloadNow = await DisplayAlertAsync(
                         "Update Available",
-                        $"Current version: v{AppInfo.Current.VersionString}\nNew version: v{result.Update.LatestVersion}\n\nDownload and install now?",
+                        $"Current version: v{AppInfo.Current.VersionString}\nNew version: v{result.Update.LatestVersion}{notesBlock}\n\nDownload and install now?",
                         "Update Now",
-                        "Later");
+                        "Postpone");
                     if (downloadNow)
                         await _updater.StartDownloadAndPromptAsync(this);
+                    else
+                        _updater.PostponeUpdate();
                     break;
                 case UpdateCheckStatus.UpToDate:
                     await DisplayAlertAsync("Up to Date", result.Message, "OK");

@@ -231,9 +231,11 @@ public sealed class AppUpdateCoordinator
 
         _lastPromptedVersion = update.LatestVersion;
         _lastPromptedUtc = nowUtc;
+        var notes = ChangelogParser.FormatReleaseNotes(update.ReleaseNotes, maxChars: 600);
+        var notesSection = string.IsNullOrWhiteSpace(notes) ? string.Empty : $"\n\nWhat's new:\n{notes}";
         var doUpdate = await hostPage.DisplayAlertAsync(
             "Update Available",
-            $"An update is available.\n\nCurrent version: v{currentVer}\nNew version: v{update.LatestVersion}\n\nPostponing hides this notice for 2 days.",
+            $"An update is available.\n\nCurrent version: v{currentVer}\nNew version: v{update.LatestVersion}{notesSection}\n\nPostponing hides this notice for 2 days.",
             "Update",
             "Postpone");
 

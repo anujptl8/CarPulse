@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.9.4
+
+- **Version history & changelogs:** Added a **What's New / Changelog** screen in Settings so you can view what changed in the current version and every previous version anytime—even offline.
+- **Update changelog before updating:** The Update Available card in Settings (plus the update popup and manual check dialog) now displays what's new in the latest release with **Update Now** and **Postpone (2 days)** buttons so you can decide before installing.
+- **Previous refuel price default:** Adding a refuel now fills in the fuel price from your previous refuel for that tank (still editable anytime), and leaves the field blank if there's no previous price recorded.
+
 ## v3.9.3
 
 - **Automatic Bluetooth trip recording in the background:** Linked car Bluetooth devices can now wake Car Pulse and start recording GPS trips even when the app is closed, using Android's official background device wake feature (requires Location set to "Allow all the time", unrestricted background battery, and your phone's Location switch turned on).

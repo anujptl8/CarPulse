@@ -23,6 +23,13 @@
                         </VerticalStackLayout>
                         <Button x:Name="UpdateActionBtn" Grid.Column="1" Text="Update Now" FontSize="12" Padding="12,6" MinimumHeightRequest="36" CornerRadius="10" VerticalOptions="Center" Clicked="OnUpdateNowClicked" />
                     </Grid>
+                    <Border x:Name="UpdateNotesBox" IsVisible="False" BackgroundColor="{AppThemeBinding Light=#66FFFFFF, Dark=#22070C17}" Stroke="{AppThemeBinding Light=#330D9488, Dark=#4400D4B6}" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="10,8">
+                        <VerticalStackLayout Spacing="3">
+                            <Label x:Name="UpdateNotesHeaderLabel" Text="What's new" FontSize="11.5" FontFamily="OpenSansSemibold" TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+                            <Label x:Name="UpdateNotesLabel" Text="" FontSize="12" LineHeight="1.22" TextColor="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark=#E2E8F0}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Button x:Name="UpdatePostponeBtn" Text="Postpone (2 days)" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="36" Padding="12,5" IsVisible="False" Clicked="OnPostponeUpdateClicked" />
                     <ProgressBar x:Name="UpdateProgressBar" IsVisible="False" Progress="0" ProgressColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
                 </VerticalStackLayout>
             </Border>
@@ -229,6 +236,7 @@
                         <Label x:Name="LastCheckedLabel" Text="Last checked: —" Style="{StaticResource MutedLabel}" FontSize="11.5" />
                     </VerticalStackLayout>
                     <Button x:Name="CheckUpdatesBtn" Text="Check for Updates" Style="{StaticResource SecondaryButton}" Clicked="OnCheckUpdatesClicked" />
+                    <Button Text="What's New / Changelog" Style="{StaticResource SecondaryButton}" Clicked="OnOpenChangelogClicked" />
                 </VerticalStackLayout>
             </Border>
 

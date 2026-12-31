@@ -15,6 +15,7 @@ public partial class FuelEntryEditorPage : ContentPage
     private FuelEntry? _editing;
     private bool _tripMode;
     private bool _isUpdatingCalc;
+    private bool _userEditedPrice;
     private string? _autoFilledField;
     private bool _loaded;
     private bool _isSaving;
@@ -140,14 +141,11 @@ public partial class FuelEntryEditorPage : ContentPage
             _selectedTags.Add("Mixed");
             BuildTagChips();
 
-            // Pre-fill last unit price to save typing
-            var last = _existing.OrderByDescending(e => e.OccurredAtUtc).FirstOrDefault();
+            // Pre-fill previous refuel price for the active tank only if a valid price exists.
+            ApplyPreviousFuelPriceForSelectedTank();
+            var last = _existing.OrderByDescending(e => e.OccurredAtUtc).ThenByDescending(e => e.OdometerKm).FirstOrDefault();
             if (last != null)
             {
-                _isUpdatingCalc = true;
-                var lastPriceDisp = UnitConverter.ConvertPricePerLiterToDisplay(last.PricePerLiter, settings.VolumeUnit);
-                PriceEntry.Text = lastPriceDisp.ToString("0.##", CultureInfo.InvariantCulture);
-                _isUpdatingCalc = false;
                 var prevDisp = UnitConverter.FromKm(last.OdometerKm, settings.DistanceUnit);
                 PrevOdoHint.Text = $"Previous reading: {prevDisp:N0} {dLabel} ({last.OccurredAtUtc.ToLocalTime():dd MMM})";
             }
@@ -211,8 +209,35 @@ public partial class FuelEntryEditorPage : ContentPage
         UpdatePreview();
     }
 
+    private void ApplyPreviousFuelPriceForSelectedTank()
+    {
+        if (_editing != null || _userEditedPrice) return;
+        var tank = TankPicker.SelectedIndex == 1 ? 2 : 1;
+        var lastWithPrice = _existing
+            .Where(e => (e.TankNumber <= 0 ? 1 : e.TankNumber) == tank && e.PricePerLiter > 0)
+            .OrderByDescending(e => e.OccurredAtUtc)
+            .ThenByDescending(e => e.OdometerKm)
+            .FirstOrDefault();
+
+        _isUpdatingCalc = true;
+        if (lastWithPrice != null)
+        {
+            var lastPriceDisp = UnitConverter.ConvertPricePerLiterToDisplay(lastWithPrice.PricePerLiter, _state.Settings.VolumeUnit);
+            PriceEntry.Text = lastPriceDisp.ToString("0.###", CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            PriceEntry.Text = string.Empty;
+        }
+        _isUpdatingCalc = false;
+    }
+
     private void OnVolumeChanged(object? sender, TextChangedEventArgs e) => ApplyTwoOfThree("volume");
-    private void OnPriceChanged(object? sender, TextChangedEventArgs e) => ApplyTwoOfThree("price");
+    private void OnPriceChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (!_isUpdatingCalc) _userEditedPrice = true;
+        ApplyTwoOfThree("price");
+    }
     private void OnTotalChanged(object? sender, TextChangedEventArgs e) => ApplyTwoOfThree("total");
 
     private void ApplyTwoOfThree(string editedField)
@@ -252,7 +277,12 @@ public partial class FuelEntryEditorPage : ContentPage
         UpdatePreview();
     }
 
-    private void OnAnyInputChanged(object? sender, EventArgs e) => UpdatePreview();
+    private void OnAnyInputChanged(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(sender, TankPicker) && _loaded && _editing == null)
+            ApplyPreviousFuelPriceForSelectedTank();
+        UpdatePreview();
+    }
     private void OnAnySwitchChanged(object? sender, ToggledEventArgs e) => UpdatePreview();
     private void OnDateChanged(object? sender, DateChangedEventArgs e) => UpdatePreview();
     private void OnTimeChanged(object? sender, PropertyChangedEventArgs e)
