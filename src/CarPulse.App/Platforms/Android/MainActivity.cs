@@ -77,7 +77,15 @@ public class MainActivity : MauiAppCompatActivity
         {
             var route = ConsumePendingDeepLink();
             if (route != null)
-                MainThread.BeginInvokeOnMainThread(async () => await Shell.Current.GoToAsync(route));
+            {
+                MainThread.BeginInvokeOnMainThread(async () =>
+                {
+                    if (route == "__TAB_TRIPS__" && Shell.Current is AppShell appShell)
+                        appShell.NavigateToTrips();
+                    else
+                        await Shell.Current.GoToAsync(route);
+                });
+            }
         }
     }
 
@@ -131,6 +139,7 @@ public class MainActivity : MauiAppCompatActivity
             "carpulse://add-fuel" => nameof(FuelEntryEditorPage),
             "carpulse://add-expense" => nameof(ExpenseEditorPage),
             "carpulse://reminders" => nameof(RemindersPage),
+            "carpulse://trips" => "__TAB_TRIPS__",
             _ => null
         };
 
@@ -158,7 +167,9 @@ public class MainActivity : MauiAppCompatActivity
                 _pendingDeepLinkRoute = route;
                 return;
             }
-            if (Shell.Current != null)
+            if (route == "__TAB_TRIPS__" && Shell.Current is AppShell appShell)
+                appShell.NavigateToTrips();
+            else if (Shell.Current != null)
                 await Shell.Current.GoToAsync(route);
         });
     }

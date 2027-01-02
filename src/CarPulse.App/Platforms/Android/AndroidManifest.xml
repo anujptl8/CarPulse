@@ -22,6 +22,8 @@
 	<uses-permission android:name="android.permission.WAKE_LOCK" />
 	<!-- Allows asking Android to keep background trip auto-start unrestricted. -->
 	<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+	<!-- Allows bringing Car Pulse to the Trips screen automatically when car Bluetooth connects. -->
+	<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 	<!-- Required only when user enables auto-record on vehicle Bluetooth connect. -->
 	<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
 	<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />

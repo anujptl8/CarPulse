@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Android;
 using Android.App;
+using Android.Bluetooth;
 using Android.Content;
 using Android.Content.PM;
 using Android.Locations;
@@ -19,7 +20,7 @@ public sealed class TripRecordingService : Service, ILocationListener
     public const string ActionStart = "com.carpulse.app.TRIP_START";
     public const string ActionStop = "com.carpulse.app.TRIP_STOP";
     public const string ActionBtDisconnect = "com.carpulse.app.TRIP_BT_DISCONNECT";
-    private const long BtDisconnectGraceMs = 45_000;
+    private const long BtDisconnectGraceSeconds = 12;
     public const string ExtraVehicleId = "vehicle_id";
     public const string ExtraVehicleName = "vehicle_name";
     public const string ExtraSource = "source";
@@ -27,6 +28,9 @@ public sealed class TripRecordingService : Service, ILocationListener
     public const string ExtraManualStop = "manual_stop";
 
     public static bool IsRunning { get; private set; }
+    private static TripRecordingService? _activeInstance;
+    private static DateTime _lastLaunchAttemptUtc = DateTime.MinValue;
+    private static string _lastLaunchAddress = string.Empty;
 
     private const string ChannelId = "carpulse_trips";
     private const int NotificationId = 4102;
@@ -49,7 +53,12 @@ public sealed class TripRecordingService : Service, ILocationListener
     private double _lastAccuracyM;
     private Handler? _uiHandler;
     private Java.Lang.Runnable? _tickRunnable;
-    private Java.Lang.Runnable? _btDisconnectRunnable;
+    private CancellationTokenSource? _btDisconnectCts;
+    private BroadcastReceiver? _dynamicBtReceiver;
+    private WatchedBtVehicle? _watchedBt;
+    private bool _sawBtConnectedThisTrip;
+    private bool _btWatchdogInFlight;
+    private int _tickCount;
     private bool _waitingBtReconnect;
     private DateTime? _btDisconnectedAtUtc;
 
@@ -111,6 +120,99 @@ public sealed class TripRecordingService : Service, ILocationListener
             }
             catch { }
         }
+    }
+
+    public static bool CanDrawOverlays(Context ctx)
+    {
+        try { return global::Android.Provider.Settings.CanDrawOverlays(ctx); }
+        catch { return false; }
+    }
+
+    public static void OpenOverlaySettings(Context ctx)
+    {
+        try
+        {
+            var i = new Intent(global::Android.Provider.Settings.ActionManageOverlayPermission,
+                global::Android.Net.Uri.Parse($"package:{ctx.PackageName}"));
+            i.SetFlags(ActivityFlags.NewTask);
+            ctx.StartActivity(i);
+        }
+        catch
+        {
+            try
+            {
+                var i = new Intent(global::Android.Provider.Settings.ActionApplicationDetailsSettings,
+                    global::Android.Net.Uri.Parse($"package:{ctx.PackageName}"));
+                i.SetFlags(ActivityFlags.NewTask);
+                ctx.StartActivity(i);
+            }
+            catch { }
+        }
+    }
+
+    public static void TryLaunchTripsScreen(Context ctx, WatchedBtVehicle vehicle, string trigger)
+    {
+        var now = DateTime.UtcNow;
+        if (string.Equals(_lastLaunchAddress, vehicle.Address, StringComparison.OrdinalIgnoreCase) &&
+            (now - _lastLaunchAttemptUtc).TotalSeconds < 10)
+            return;
+        _lastLaunchAttemptUtc = now;
+        _lastLaunchAddress = vehicle.Address;
+
+        if (MainActivity.IsInForeground && Shell.Current is AppShell shell)
+        {
+            shell.NavigateToTrips();
+            AutoStartPreferences.LogEvent($"Switched to Trips tab ({vehicle.VehicleName}, {trigger})");
+            return;
+        }
+
+        try
+        {
+            var intent = new Intent(ctx, typeof(MainActivity));
+            intent.SetData(global::Android.Net.Uri.Parse("carpulse://trips"));
+            intent.AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop | ActivityFlags.ClearTop | ActivityFlags.ReorderToFront);
+            ctx.StartActivity(intent);
+            AutoStartPreferences.LogEvent($"Opening Trips screen ({vehicle.VehicleName}, {trigger})");
+        }
+        catch (Exception ex)
+        {
+            AutoStartPreferences.LogEvent($"Auto-open blocked ({trigger}): {ex.Message}");
+        }
+    }
+
+    public static void NotifyBtConnected(string? address)
+    {
+        var inst = _activeInstance;
+        if (inst == null || !inst._isRecording) return;
+        if (string.IsNullOrWhiteSpace(address)) return;
+        if (inst._watchedBt != null && string.Equals(inst._watchedBt.Address, address.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            inst._sawBtConnectedThisTrip = true;
+            if (inst._waitingBtReconnect)
+            {
+                inst.CancelBtDisconnectGrace();
+                inst.UpdateNotification();
+                AutoStartPreferences.LogEvent($"BT reconnected ({inst._vehicleName}) — continuing trip");
+            }
+        }
+    }
+
+    public static void NotifyBtDisconnected(Context ctx, string? address)
+    {
+        var inst = _activeInstance;
+        if (inst != null && inst._isRecording)
+        {
+            if (inst._watchedBt == null ||
+                string.IsNullOrWhiteSpace(address) ||
+                string.Equals(inst._watchedBt.Address, address.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                inst.StartBtDisconnectGrace("BT event");
+            }
+            return;
+        }
+
+        if (IsRunning)
+            RequestBtDisconnect(ctx);
     }
 
     public static void RequestIgnoreBatteryOptimizations(Context ctx)
@@ -248,20 +350,7 @@ public sealed class TripRecordingService : Service, ILocationListener
 
         if (action == ActionBtDisconnect)
         {
-            if (_isRecording && !_waitingBtReconnect)
-            {
-                // 45s grace window prevents ignition-crank Bluetooth blips from splitting one drive.
-                _waitingBtReconnect = true;
-                _btDisconnectedAtUtc = DateTime.UtcNow;
-                _uiHandler ??= new Handler(Looper.MainLooper!);
-                _btDisconnectRunnable = new Java.Lang.Runnable(() =>
-                {
-                    if (_isRecording && _waitingBtReconnect)
-                        _ = FinishAndSaveAsync(endedByBtDisconnect: true);
-                });
-                _uiHandler.PostDelayed(_btDisconnectRunnable, BtDisconnectGraceMs);
-                UpdateNotification();
-            }
+            StartBtDisconnectGrace("BT intent");
             return StartCommandResult.Sticky;
         }
 
@@ -298,6 +387,11 @@ public sealed class TripRecordingService : Service, ILocationListener
             lock (_ptsLock) _points.Clear();
             _isRecording = true;
             IsRunning = true;
+            _activeInstance = this;
+            _watchedBt = AutoStartPreferences.GetWatchedVehicles()
+                .FirstOrDefault(v => string.Equals(v.VehicleId, _vehicleId, StringComparison.OrdinalIgnoreCase));
+            _sawBtConnectedThisTrip = string.Equals(_source, "AutoBT", StringComparison.OrdinalIgnoreCase);
+            _tickCount = 0;
 
             EnsureChannel(this);
             var notif = BuildNotification();
@@ -312,12 +406,14 @@ public sealed class TripRecordingService : Service, ILocationListener
             {
                 _isRecording = false;
                 IsRunning = false;
+                if (ReferenceEquals(_activeInstance, this)) _activeInstance = null;
                 AutoStartPreferences.LogEvent($"StartForeground failed ({_vehicleName}): {ex.Message}");
                 PostTapToStartNotification(this, _vehicleId, _vehicleName, _standstillMin);
                 StopSelf();
                 return StartCommandResult.NotSticky;
             }
 
+            RegisterDynamicBtReceiver();
             AutoStartPreferences.LogEvent($"Recording started ({_vehicleName}, {_source})");
             AcquireWakeLock();
             StartLocationUpdates();
@@ -367,6 +463,13 @@ public sealed class TripRecordingService : Service, ILocationListener
             {
                 _ = FinishAndSaveAsync();
                 return;
+            }
+
+            // Active BT watchdog: catches disconnects even if Android drops broadcast/CDM events.
+            _tickCount++;
+            if (_watchedBt != null && !_waitingBtReconnect && !_btWatchdogInFlight && _tickCount % 5 == 0)
+            {
+                _ = CheckWatchedBtStillConnectedAsync(_watchedBt);
             }
             _uiHandler?.PostDelayed(_tickRunnable!, 2000);
         });
@@ -445,14 +548,119 @@ public sealed class TripRecordingService : Service, ILocationListener
         PublishSnapshot();
     }
 
+    private async Task CheckWatchedBtStillConnectedAsync(WatchedBtVehicle watched)
+    {
+        if (!_isRecording || _waitingBtReconnect || !BluetoothDeviceHelper.HasConnectPermission(this)) return;
+        _btWatchdogInFlight = true;
+        try
+        {
+            var match = await BluetoothDeviceHelper.FindConnectedWatchedVehicleAsync(this, [watched]);
+            if (match != null)
+            {
+                _sawBtConnectedThisTrip = true;
+            }
+            else if (_sawBtConnectedThisTrip && _isRecording && !_waitingBtReconnect)
+            {
+                StartBtDisconnectGrace("BT watchdog");
+            }
+        }
+        catch { }
+        finally
+        {
+            _btWatchdogInFlight = false;
+        }
+    }
+
+    private void StartBtDisconnectGrace(string reason)
+    {
+        if (!_isRecording || _waitingBtReconnect) return;
+        _waitingBtReconnect = true;
+        _btDisconnectedAtUtc = DateTime.UtcNow;
+        var cts = new CancellationTokenSource();
+        _btDisconnectCts?.Cancel();
+        _btDisconnectCts?.Dispose();
+        _btDisconnectCts = cts;
+        AutoStartPreferences.LogEvent($"{reason}: {_vehicleName} disconnected → saving in {BtDisconnectGraceSeconds}s");
+        UpdateNotification();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(BtDisconnectGraceSeconds), cts.Token);
+                if (_isRecording && _waitingBtReconnect && !cts.IsCancellationRequested)
+                    await FinishAndSaveAsync(endedByBtDisconnect: true);
+            }
+            catch (System.OperationCanceledException) { }
+        });
+    }
+
     private void CancelBtDisconnectGrace()
     {
         _waitingBtReconnect = false;
         _btDisconnectedAtUtc = null;
-        if (_btDisconnectRunnable != null)
+        if (_btDisconnectCts != null)
         {
-            _uiHandler?.RemoveCallbacks(_btDisconnectRunnable);
-            _btDisconnectRunnable = null;
+            try { _btDisconnectCts.Cancel(); } catch { }
+            try { _btDisconnectCts.Dispose(); } catch { }
+            _btDisconnectCts = null;
+        }
+    }
+
+    private void RegisterDynamicBtReceiver()
+    {
+        if (_dynamicBtReceiver != null) return;
+        try
+        {
+            var filter = new IntentFilter();
+            filter.AddAction(BluetoothDevice.ActionAclConnected);
+            filter.AddAction(BluetoothDevice.ActionAclDisconnected);
+            filter.AddAction(BluetoothHeadset.ActionConnectionStateChanged);
+            filter.AddAction(BluetoothA2dp.ActionConnectionStateChanged);
+            _dynamicBtReceiver = new InServiceBtReceiver(this);
+            ContextCompat.RegisterReceiver(this, _dynamicBtReceiver, filter, ContextCompat.ReceiverExported);
+        }
+        catch { }
+    }
+
+    private void UnregisterDynamicBtReceiver()
+    {
+        if (_dynamicBtReceiver == null) return;
+        try { UnregisterReceiver(_dynamicBtReceiver); } catch { }
+        _dynamicBtReceiver = null;
+    }
+
+    private sealed class InServiceBtReceiver(TripRecordingService service) : BroadcastReceiver
+    {
+        public override void OnReceive(Context? context, Intent? intent)
+        {
+            if (intent?.Action == null || !service._isRecording || service._watchedBt == null) return;
+            BluetoothDevice? device;
+            try
+            {
+                device = intent.GetParcelableExtra(BluetoothDevice.ExtraDevice, Java.Lang.Class.FromType(typeof(BluetoothDevice))) as BluetoothDevice;
+            }
+            catch { return; }
+
+            var addr = device?.Address;
+            if (string.IsNullOrWhiteSpace(addr) ||
+                !string.Equals(addr.Trim(), service._watchedBt.Address, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var action = intent.Action;
+            bool connected = action == BluetoothDevice.ActionAclConnected;
+            bool disconnected = action == BluetoothDevice.ActionAclDisconnected;
+            if (action == BluetoothHeadset.ActionConnectionStateChanged || action == BluetoothA2dp.ActionConnectionStateChanged)
+            {
+                var st = intent.GetIntExtra(IBluetoothProfile.ExtraState, -1);
+                connected = st == (int)ProfileState.Connected;
+                disconnected = st == (int)ProfileState.Disconnected;
+            }
+
+            if (connected)
+                NotifyBtConnected(addr);
+            else if (disconnected)
+                service.StartBtDisconnectGrace("Live BT receiver");
         }
     }
 
@@ -486,32 +694,47 @@ public sealed class TripRecordingService : Service, ILocationListener
         var btCutUtc = endedByBtDisconnect ? _btDisconnectedAtUtc : null;
         _isRecording = false;
         IsRunning = false;
+        if (ReferenceEquals(_activeInstance, this)) _activeInstance = null;
         CancelBtDisconnectGrace();
+        UnregisterDynamicBtReceiver();
         _tickRunnable = null;
         _uiHandler?.RemoveCallbacksAndMessages(null);
 
-        try { _locationManager?.RemoveUpdates(this); } catch { }
-        try { if (_wakeLock?.IsHeld == true) _wakeLock.Release(); } catch { }
-
-        List<TripPoint> captured;
-        lock (_ptsLock) captured = [.. _points];
-
-        // Drop stationary GPS fixes captured during the 45s Bluetooth-disconnect grace window
-        // so parked time starts when the car turned off instead of counting as idle.
-        if (btCutUtc.HasValue && captured.Count > 2)
+        try
         {
-            while (captured.Count > 2 && captured[^1].TimestampUtc > btCutUtc.Value && captured[^1].SpeedKmh < 2.0)
-                captured.RemoveAt(captured.Count - 1);
+            List<TripPoint> captured;
+            lock (_ptsLock) captured = [.. _points];
+
+            // Drop stationary GPS fixes captured during the brief disconnect confirmation window
+            // so parked time starts when the car turned off instead of counting as idle.
+            if (btCutUtc.HasValue && captured.Count > 2)
+            {
+                while (captured.Count > 2 && captured[^1].TimestampUtc > btCutUtc.Value && captured[^1].SpeedKmh < 2.0)
+                    captured.RemoveAt(captured.Count - 1);
+            }
+            TripRecorderManager.DeleteTemp();
+
+            var state = IPlatformApplication.Current?.Services.GetService<AppStateService>();
+            if (state != null)
+            {
+                var saved = await TripRecorderManager.SaveRecordedTrackAsync(state, _vehicleId, _source, _standstillMin, captured);
+                AutoStartPreferences.LogEvent(saved != null
+                    ? $"Trip saved ({_vehicleName}, {saved.DistanceKm:0.##} km)"
+                    : $"Trip discarded ({_vehicleName}, under 150 m)");
+            }
         }
-        TripRecorderManager.DeleteTemp();
-
-        var state = IPlatformApplication.Current?.Services.GetService<AppStateService>();
-        if (state != null)
-            await TripRecorderManager.SaveRecordedTrackAsync(state, _vehicleId, _source, _standstillMin, captured);
-
-        IPlatformApplication.Current?.Services.GetService<TripRecorderManager>()?.MarkStopped();
-        StopForeground(StopForegroundFlags.Remove);
-        StopSelf();
+        catch (Exception ex)
+        {
+            AutoStartPreferences.LogEvent($"Trip save error ({_vehicleName}): {ex.Message}");
+        }
+        finally
+        {
+            try { _locationManager?.RemoveUpdates(this); } catch { }
+            try { if (_wakeLock?.IsHeld == true) _wakeLock.Release(); } catch { }
+            try { IPlatformApplication.Current?.Services.GetService<TripRecorderManager>()?.MarkStopped(); } catch { }
+            try { StopForeground(StopForegroundFlags.Remove); } catch { }
+            try { StopSelf(); } catch { }
+        }
     }
 
     private Notification BuildNotification()
@@ -527,7 +750,7 @@ public sealed class TripRecordingService : Service, ILocationListener
 
         var elapsed = TripAnalyticsService.FormatDuration((DateTime.UtcNow - _startedAtUtc).TotalSeconds);
         var contentText = _waitingBtReconnect
-            ? "Bluetooth disconnected — ending in 45s unless reconnected"
+            ? $"Bluetooth disconnected — saving trip in {BtDisconnectGraceSeconds}s unless reconnected"
             : $"{_distanceKm:0.0} km · {_lastSpeedKmh:0} km/h · {elapsed}";
         return new NotificationCompat.Builder(this, ChannelId)
             .SetSmallIcon(Resource.Mipmap.appicon)
@@ -553,6 +776,9 @@ public sealed class TripRecordingService : Service, ILocationListener
     public override void OnDestroy()
     {
         IsRunning = false;
+        if (ReferenceEquals(_activeInstance, this)) _activeInstance = null;
+        CancelBtDisconnectGrace();
+        UnregisterDynamicBtReceiver();
         try { _locationManager?.RemoveUpdates(this); } catch { }
         try { if (_wakeLock?.IsHeld == true) _wakeLock.Release(); } catch { }
         _uiHandler?.RemoveCallbacksAndMessages(null);

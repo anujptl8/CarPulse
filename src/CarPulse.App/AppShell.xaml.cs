@@ -58,6 +58,12 @@ public partial class AppShell : Shell
         catch { }
     });
 
+    public void NavigateToTrips() => MainThread.BeginInvokeOnMainThread(() =>
+    {
+        CurrentItem = MainTabsItem;
+        MainTabsItem.CurrentItem = TripsTab;
+    });
+
     public bool HandleBackToHome()
     {
         if (FlyoutIsPresented)

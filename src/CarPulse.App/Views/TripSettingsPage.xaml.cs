@@ -49,6 +49,7 @@ public partial class TripSettingsPage : ContentPage
         var bgLoc = Platforms.Android.TripRecordingService.HasBackgroundLocationPermission(ctx);
         var batOk = Platforms.Android.TripRecordingService.IsBatteryUnrestricted(ctx);
         var notifOk = Platforms.Android.LocalNotificationService.HasPermission(ctx);
+        var overlayOk = Platforms.Android.TripRecordingService.CanDrawOverlays(ctx);
         var cdmOk = hasCarBt && watched.All(w => Platforms.Android.CompanionDeviceHelper.IsAddressAssociated(ctx, w.Address));
 
         void AddRow(bool ok, string title, string detail)
@@ -71,10 +72,12 @@ public partial class TripSettingsPage : ContentPage
         AddRow(bgLoc, "Location (Allow all the time)", bgLoc ? "Allowed for background GPS" : "Required — tap 'Grant Location'");
         AddRow(batOk, "Background battery / activity", batOk ? "Unrestricted" : "Optimized — tap 'Allow Background'");
         AddRow(cdmOk, "Background car wake (Companion Device)", cdmOk ? "Linked & observing" : (hasCarBt ? "Tap 'Link Car BT Wake' below" : "Pick a car BT device first"));
+        AddRow(overlayOk, "Display over other apps (auto-open)", overlayOk ? "Allowed — opens Trips on connect" : "Tap 'Allow Auto-Open' so Car Pulse opens automatically");
         AddRow(notifOk, "Notifications", notifOk ? "Allowed (shows live trip)" : "Needed for background recording bar");
 
         AllowBgBtn.Text = batOk ? "Battery Settings" : "Allow Background";
         LinkBtBtn.Text = cdmOk ? "BT Wake Linked" : "Link Car BT Wake";
+        AllowOverlayBtn.Text = overlayOk ? "Auto-Open Allowed (Overlay)" : "Allow Auto-Open Over Other Apps";
 #endif
     }
 
@@ -360,6 +363,13 @@ public partial class TripSettingsPage : ContentPage
     {
 #if ANDROID
         Platforms.Android.TripRecordingService.RequestIgnoreBatteryOptimizations(Platform.AppContext);
+#endif
+    }
+
+    private void OnAllowOverlayClicked(object? sender, EventArgs e)
+    {
+#if ANDROID
+        Platforms.Android.TripRecordingService.OpenOverlaySettings(Platform.AppContext);
 #endif
     }
 

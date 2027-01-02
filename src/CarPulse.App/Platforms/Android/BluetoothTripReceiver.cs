@@ -39,7 +39,7 @@ public sealed class BluetoothTripReceiver : BroadcastReceiver
         if (action == BluetoothHeadset.ActionConnectionStateChanged || action == BluetoothA2dp.ActionConnectionStateChanged)
         {
             profileTag = action == BluetoothHeadset.ActionConnectionStateChanged ? "HFP" : "A2DP";
-            var state = intent.GetIntExtra(BluetoothProfile.ExtraState, -1);
+            var state = intent.GetIntExtra(IBluetoothProfile.ExtraState, -1);
             isConnectedEvent = state == (int)ProfileState.Connected;
             isDisconnectedEvent = state == (int)ProfileState.Disconnected;
         }
@@ -48,15 +48,17 @@ public sealed class BluetoothTripReceiver : BroadcastReceiver
         {
             AutoStartPreferences.ClearManualStopForAddress(match.Address);
             AutoStartPreferences.LogEvent($"{profileTag} connected ({match.VehicleName})");
-            if (!TripRecordingService.IsRunning)
+            TripRecordingService.TryLaunchTripsScreen(context, match, profileTag);
+            if (TripRecordingService.IsRunning)
+                TripRecordingService.NotifyBtConnected(match.Address);
+            else
                 TripRecordingService.Start(context, match.VehicleId, match.VehicleName, "AutoBT", match.StandstillMinutes, startedFromBackgroundWake: true);
         }
         else if (isDisconnectedEvent)
         {
             AutoStartPreferences.ClearManualStopForAddress(match.Address);
             AutoStartPreferences.LogEvent($"{profileTag} disconnected ({match.VehicleName})");
-            if (TripRecordingService.IsRunning)
-                TripRecordingService.RequestBtDisconnect(context);
+            TripRecordingService.NotifyBtDisconnected(context, match.Address);
         }
     }
 }

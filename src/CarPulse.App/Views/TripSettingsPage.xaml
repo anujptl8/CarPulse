@@ -20,6 +20,7 @@
                         <Button x:Name="AllowBgBtn" Text="Allow Background" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnBatterySettingsClicked" />
                         <Button x:Name="LinkBtBtn" Grid.Column="1" Text="Link Car BT Wake" FontSize="12" Clicked="OnLinkCompanionClicked" />
                     </Grid>
+                    <Button x:Name="AllowOverlayBtn" Text="Allow Auto-Open Over Other Apps" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnAllowOverlayClicked" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Button Text="Grant Location" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnGrantLocationClicked" />
                         <Button Grid.Column="1" Text="Grant Bluetooth" Style="{StaticResource SecondaryButton}" FontSize="12" Clicked="OnGrantBluetoothClicked" />

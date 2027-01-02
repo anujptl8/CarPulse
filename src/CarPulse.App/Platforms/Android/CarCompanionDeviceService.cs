@@ -42,7 +42,12 @@ public sealed class CarCompanionDeviceService : CompanionDeviceService
 
         AutoStartPreferences.ClearManualStopForAddress(match.Address);
         AutoStartPreferences.LogEvent($"CDM appeared ({match.VehicleName})");
-        if (TripRecordingService.IsRunning) return;
+        TripRecordingService.TryLaunchTripsScreen(this, match, "CDM");
+        if (TripRecordingService.IsRunning)
+        {
+            TripRecordingService.NotifyBtConnected(match.Address);
+            return;
+        }
 
         TripRecordingService.Start(this, match.VehicleId, match.VehicleName, "AutoBT", match.StandstillMinutes, startedFromBackgroundWake: true);
     }
@@ -54,7 +59,6 @@ public sealed class CarCompanionDeviceService : CompanionDeviceService
 
         AutoStartPreferences.ClearManualStopForAddress(match.Address);
         AutoStartPreferences.LogEvent($"CDM disappeared ({match.VehicleName})");
-        if (TripRecordingService.IsRunning)
-            TripRecordingService.RequestBtDisconnect(this);
+        TripRecordingService.NotifyBtDisconnected(this, match.Address);
     }
 }

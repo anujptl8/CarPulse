@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.9.5
+
+- **Fixed auto app start failure on car connect:** Car Pulse now opens directly to the **Trips** tab (instead of Home) when your car Bluetooth connects, checks Location (prompting on screen if it's off), and starts recording. Added a **Display over other apps (auto-open)** item to the Trip Settings checklist so Android allows bringing the app to the front automatically.
+- **Fixed auto trip end failure on bluetooth disconnect:** Trips now reliably end and save when your car Bluetooth disconnects by listening inside the live recording service itself (plus a 10-second Bluetooth connection watchdog and direct in-process handling instead of a fragile background service intent), with a quick 12-second reconnect check before saving.
+
 ## v3.9.4
 
 - **Version history & changelogs:** Added a **What's New / Changelog** screen in Settings so you can view what changed in the current version and every previous version anytime—even offline.

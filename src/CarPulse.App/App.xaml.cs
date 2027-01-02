@@ -126,7 +126,12 @@ public partial class App : Application
             {
                 await Task.Delay(120);
                 if (Shell.Current != null && !IsLocked)
-                    await Shell.Current.GoToAsync(route);
+                {
+                    if (route == "__TAB_TRIPS__" && Shell.Current is AppShell appShell)
+                        appShell.NavigateToTrips();
+                    else
+                        await Shell.Current.GoToAsync(route);
+                }
             });
         }
     }
