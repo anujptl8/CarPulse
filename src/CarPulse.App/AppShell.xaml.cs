@@ -27,6 +27,9 @@ public partial class AppShell : Shell
             Routing.RegisterRoute(nameof(StatsPage), typeof(StatsPage));
             Routing.RegisterRoute(nameof(VehiclesPage), typeof(VehiclesPage));
             Routing.RegisterRoute(nameof(SettingsPage), typeof(SettingsPage));
+            Routing.RegisterRoute(nameof(GeneralSettingsPage), typeof(GeneralSettingsPage));
+            Routing.RegisterRoute(nameof(AlertsSecuritySettingsPage), typeof(AlertsSecuritySettingsPage));
+            Routing.RegisterRoute(nameof(ExportsReportsSettingsPage), typeof(ExportsReportsSettingsPage));
             Routing.RegisterRoute(nameof(ChangelogPage), typeof(ChangelogPage));
             Routing.RegisterRoute(nameof(BackupRestorePage), typeof(BackupRestorePage));
             Routing.RegisterRoute(nameof(ChartsPage), typeof(ChartsPage));

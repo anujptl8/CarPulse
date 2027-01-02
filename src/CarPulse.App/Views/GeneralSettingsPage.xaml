@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.GeneralSettingsPage"
+             Title="General Settings">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="14,10,14,28" Spacing="12">
+            <Label Text="Profile &amp; units" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,0,0,-4"
+                   TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,116" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Owner Name (optional)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="OwnerEntry" Placeholder="Your name" Unfocused="OnSettingEntryUnfocused" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="Currency" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Picker x:Name="CurrencyPicker" SelectedIndexChanged="OnPreferenceChanged" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Distance Unit" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Picker x:Name="DistPicker" SelectedIndexChanged="OnPreferenceChanged">
+                                    <Picker.ItemsSource>
+                                        <x:Array Type="{x:Type x:String}">
+                                            <x:String>Kilometers (km)</x:String>
+                                            <x:String>Miles (mi)</x:String>
+                                        </x:Array>
+                                    </Picker.ItemsSource>
+                                </Picker>
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="Volume Unit" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Picker x:Name="VolPicker" SelectedIndexChanged="OnPreferenceChanged">
+                                    <Picker.ItemsSource>
+                                        <x:Array Type="{x:Type x:String}">
+                                            <x:String>Liters (L)</x:String>
+                                            <x:String>US Gallons (gal)</x:String>
+                                            <x:String>UK Gallons (imp gal)</x:String>
+                                        </x:Array>
+                                    </Picker.ItemsSource>
+                                </Picker>
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Efficiency Display" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Picker x:Name="EffPicker" SelectedIndexChanged="OnPreferenceChanged">
+                                    <Picker.ItemsSource>
+                                        <x:Array Type="{x:Type x:String}">
+                                            <x:String>km/L</x:String>
+                                            <x:String>L/100km</x:String>
+                                            <x:String>MPG (US)</x:String>
+                                            <x:String>MPG (UK)</x:String>
+                                        </x:Array>
+                                    </Picker.ItemsSource>
+                                </Picker>
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="Date Format" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Picker x:Name="DateFmtPicker" SelectedIndexChanged="OnPreferenceChanged">
+                                    <Picker.ItemsSource>
+                                        <x:Array Type="{x:Type x:String}">
+                                            <x:String>dd-MM-yyyy</x:String>
+                                            <x:String>yyyy-MM-dd</x:String>
+                                            <x:String>MM/dd/yyyy</x:String>
+                                            <x:String>dd MMM yyyy</x:String>
+                                        </x:Array>
+                                    </Picker.ItemsSource>
+                                </Picker>
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Theme" Style="{StaticResource MutedLabel}" />
+                        <Border Style="{StaticResource InputBox}">
+                            <Picker x:Name="ThemePicker" SelectedIndexChanged="OnPreferenceChanged">
+                                <Picker.ItemsSource>
+                                    <x:Array Type="{x:Type x:String}">
+                                        <x:String>System</x:String>
+                                        <x:String>Light</x:String>
+                                        <x:String>Dark</x:String>
+                                    </x:Array>
+                                </Picker.ItemsSource>
+                            </Picker>
+                        </Border>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="Refuel defaults" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,4,0,-4" TextColor="#10B981" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Show 3 decimals for volume &amp; price" VerticalOptions="Center" FontSize="13" />
+                        <Switch x:Name="ThreeDecSwitch" Grid.Column="1" Toggled="OnPreferenceToggled" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Default new refuels to Full Tank" VerticalOptions="Center" FontSize="13" />
+                        <Switch x:Name="DefaultFullSwitch" Grid.Column="1" Toggled="OnPreferenceToggled" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Default mileage counter to Trip mode" VerticalOptions="Center" FontSize="13" />
+                        <Switch x:Name="DefaultTripSwitch" Grid.Column="1" Toggled="OnPreferenceToggled" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

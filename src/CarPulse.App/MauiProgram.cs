@@ -40,6 +40,9 @@ public static class MauiProgram
         builder.Services.AddTransient<TimelinePage>();
         builder.Services.AddTransient<VehiclesPage>();
         builder.Services.AddTransient<SettingsPage>();
+        builder.Services.AddTransient<GeneralSettingsPage>();
+        builder.Services.AddTransient<AlertsSecuritySettingsPage>();
+        builder.Services.AddTransient<ExportsReportsSettingsPage>();
         builder.Services.AddTransient<ChangelogPage>();
         builder.Services.AddTransient<BackupRestorePage>();
         builder.Services.AddTransient<VehicleEditorPage>();

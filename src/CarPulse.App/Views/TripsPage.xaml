@@ -9,10 +9,22 @@
             <VerticalStackLayout Padding="14,10,14,96" Spacing="12">
 
                 <!-- Quick Action Row -->
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                    <Button Text="Insights" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="38" Clicked="OnInsightsClicked" />
-                    <Button Grid.Column="1" Text="Import GPX" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="38" Clicked="OnImportGpxClicked" />
-                    <Button Grid.Column="2" Text="Settings" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="38" Clicked="OnTripSettingsClicked" />
+                <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
+                    <Button Text="Insights" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="40" Clicked="OnInsightsClicked" />
+                    <Button Grid.Column="1" Text="Import GPX" Style="{StaticResource SecondaryButton}" FontSize="12" MinimumHeightRequest="40" Clicked="OnImportGpxClicked" />
+                    <ImageButton Grid.Column="2"
+                                 Source="icon_gear.png"
+                                 Aspect="AspectFit"
+                                 WidthRequest="40"
+                                 HeightRequest="40"
+                                 Padding="9"
+                                 CornerRadius="12"
+                                 BorderWidth="1"
+                                 BackgroundColor="{AppThemeBinding Light=#1E293B, Dark=#243B5A}"
+                                 BorderColor="{AppThemeBinding Light=#475569, Dark=#5A7CA6}"
+                                 VerticalOptions="Center"
+                                 SemanticProperties.Description="Trip settings"
+                                 Clicked="OnTripSettingsClicked" />
                 </Grid>
 
                 <!-- Live Drive Card -->

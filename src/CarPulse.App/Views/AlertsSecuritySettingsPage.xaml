@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.AlertsSecuritySettingsPage"
+             Title="Reminders &amp; Security">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="14,10,14,28" Spacing="12">
+            <Label Text="Maintenance reminders" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,0,0,-4" TextColor="#F59E0B" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Date lead (days)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="RemDaysEntry" Keyboard="Numeric" Placeholder="14" Unfocused="OnEntryUnfocused" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label x:Name="RemKmLeadLabel" Text="Odo lead (km)" Style="{StaticResource MutedLabel}" />
+                            <Border Style="{StaticResource InputBox}">
+                                <Entry x:Name="RemKmEntry" Keyboard="Numeric" Placeholder="500" Unfocused="OnEntryUnfocused" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Daily offline notification check" FontSize="13" />
+                            <Label Text="Alerts when any reminder is due soon or overdue." Style="{StaticResource MutedLabel}" FontSize="11" />
+                        </VerticalStackLayout>
+                        <Switch x:Name="NotificationsSwitch" Grid.Column="1" Toggled="OnNotificationsToggled" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="Security" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,4,0,-4" TextColor="#38BDF8" />
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="App Lock (Fingerprint / PIN)" FontSize="13" />
+                        <Label Text="Uses your fingerprint sensor or device lock after 60s in background." Style="{StaticResource MutedLabel}" FontSize="11" />
+                    </VerticalStackLayout>
+                    <Switch x:Name="AppLockSwitch" Grid.Column="1" Toggled="OnAppLockToggled" />
+                </Grid>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

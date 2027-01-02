@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CarPulse.App.Views.ExportsReportsSettingsPage"
+             Title="Exports &amp; Reports">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="14,10,14,28" Spacing="12">
+            <Label Text="CSV import &amp; export" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,0,0,-4" TextColor="#38BDF8" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Spreadsheet files for viewing or migrating fuel and service logs." Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Export Fuel CSV" Style="{StaticResource SecondaryButton}" Clicked="OnExportFuelCsvClicked" />
+                        <Button Grid.Column="1" Text="Export Service CSV" Style="{StaticResource SecondaryButton}" Clicked="OnExportExpenseCsvClicked" />
+                    </Grid>
+                    <Button Text="Import CSV File" Style="{StaticResource SecondaryButton}" Clicked="OnImportCsvClicked" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="Printable reports" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,4,0,-4" TextColor="#A78BFA" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Shareable vehicle summary that you can open, print, or save as PDF." Style="{StaticResource MutedLabel}" FontSize="11.5" />
+                    <Button Text="Generate HTML / PDF Report" Clicked="OnExportReportClicked" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

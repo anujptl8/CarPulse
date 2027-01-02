@@ -34,209 +34,110 @@
                 </VerticalStackLayout>
             </Border>
 
-            <!-- Main preferences -->
-            <Label Text="Main preferences" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,0,0,-4" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="10">
-                    <Grid ColumnDefinitions="*,110" ColumnSpacing="10">
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Owner Name (optional)" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Entry x:Name="OwnerEntry" Placeholder="Your name" Unfocused="OnSettingEntryUnfocused" />
-                            </Border>
-                        </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label Text="Currency" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Picker x:Name="CurrencyPicker" SelectedIndexChanged="OnPreferenceChanged" />
-                            </Border>
-                        </VerticalStackLayout>
-                    </Grid>
+            <!-- Category Menu -->
+            <Label Text="Categories" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,0,0,-4"
+                   TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+            <VerticalStackLayout Spacing="9">
 
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Distance Unit" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Picker x:Name="DistPicker" SelectedIndexChanged="OnPreferenceChanged">
-                                    <Picker.ItemsSource>
-                                        <x:Array Type="{x:Type x:String}">
-                                            <x:String>Kilometers (km)</x:String>
-                                            <x:String>Miles (mi)</x:String>
-                                        </x:Array>
-                                    </Picker.ItemsSource>
-                                </Picker>
-                            </Border>
-                        </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label Text="Volume Unit" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Picker x:Name="VolPicker" SelectedIndexChanged="OnPreferenceChanged">
-                                    <Picker.ItemsSource>
-                                        <x:Array Type="{x:Type x:String}">
-                                            <x:String>Liters (L)</x:String>
-                                            <x:String>US Gallons (gal)</x:String>
-                                            <x:String>UK Gallons (imp gal)</x:String>
-                                        </x:Array>
-                                    </Picker.ItemsSource>
-                                </Picker>
-                            </Border>
-                        </VerticalStackLayout>
-                    </Grid>
-
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Efficiency Display" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Picker x:Name="EffPicker" SelectedIndexChanged="OnPreferenceChanged">
-                                    <Picker.ItemsSource>
-                                        <x:Array Type="{x:Type x:String}">
-                                            <x:String>km/L</x:String>
-                                            <x:String>L/100km</x:String>
-                                            <x:String>MPG (US)</x:String>
-                                            <x:String>MPG (UK)</x:String>
-                                        </x:Array>
-                                    </Picker.ItemsSource>
-                                </Picker>
-                            </Border>
-                        </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label Text="Date Format" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Picker x:Name="DateFmtPicker" SelectedIndexChanged="OnPreferenceChanged">
-                                    <Picker.ItemsSource>
-                                        <x:Array Type="{x:Type x:String}">
-                                            <x:String>dd-MM-yyyy</x:String>
-                                            <x:String>yyyy-MM-dd</x:String>
-                                            <x:String>MM/dd/yyyy</x:String>
-                                            <x:String>dd MMM yyyy</x:String>
-                                        </x:Array>
-                                    </Picker.ItemsSource>
-                                </Picker>
-                            </Border>
-                        </VerticalStackLayout>
-                    </Grid>
-
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="Theme" Style="{StaticResource MutedLabel}" />
-                        <Border Style="{StaticResource InputBox}">
-                            <Picker x:Name="ThemePicker" SelectedIndexChanged="OnPreferenceChanged">
-                                <Picker.ItemsSource>
-                                    <x:Array Type="{x:Type x:String}">
-                                        <x:String>System</x:String>
-                                        <x:String>Light</x:String>
-                                        <x:String>Dark</x:String>
-                                    </x:Array>
-                                </Picker.ItemsSource>
-                            </Picker>
+                <!-- General -->
+                <Border Style="{StaticResource Card}" Padding="14,12">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnGeneralTapped" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="12">
+                        <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 12" StrokeThickness="0" BackgroundColor="#260D9488">
+                            <Image Source="nav_settings.png" WidthRequest="20" HeightRequest="20" HorizontalOptions="Center" VerticalOptions="Center" />
                         </Border>
-                    </VerticalStackLayout>
-
-                    <BoxView HeightRequest="1" Color="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}" />
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Show 3 decimals for volume &amp; price" VerticalOptions="Center" FontSize="13" />
-                        <Switch x:Name="ThreeDecSwitch" Grid.Column="1" Toggled="OnPreferenceToggled" />
-                    </Grid>
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Default new refuels to Full Tank" VerticalOptions="Center" FontSize="13" />
-                        <Switch x:Name="DefaultFullSwitch" Grid.Column="1" Toggled="OnPreferenceToggled" />
-                    </Grid>
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Default mileage counter to Trip mode" VerticalOptions="Center" FontSize="13" />
-                        <Switch x:Name="DefaultTripSwitch" Grid.Column="1" Toggled="OnPreferenceToggled" />
-                    </Grid>
-                </VerticalStackLayout>
-            </Border>
-
-            <!-- Reminders -->
-            <Label Text="Reminders" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,4,0,-4" TextColor="#F59E0B" />
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="10">
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Date lead (days)" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Entry x:Name="RemDaysEntry" Keyboard="Numeric" Placeholder="14" Unfocused="OnSettingEntryUnfocused" />
-                            </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="General" FontFamily="OpenSansSemibold" FontSize="15" />
+                            <Label x:Name="GeneralSummaryLabel" Text="Owner, currency, units, theme &amp; refuel defaults" Style="{StaticResource MutedLabel}" FontSize="11.5" LineBreakMode="TailTruncation" />
                         </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label x:Name="RemKmLeadLabel" Text="Odo lead (km)" Style="{StaticResource MutedLabel}" />
-                            <Border Style="{StaticResource InputBox}">
-                                <Entry x:Name="RemKmEntry" Keyboard="Numeric" Placeholder="500" Unfocused="OnSettingEntryUnfocused" />
-                            </Border>
+                        <Label Grid.Column="2" Text="›" FontSize="22" TextColor="{StaticResource TextMutedLight}" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Trip Settings -->
+                <Border Style="{StaticResource Card}" Padding="14,12">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnTripSettingsTapped" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="12">
+                        <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 12" StrokeThickness="0" BackgroundColor="#266366F1">
+                            <Image Source="nav_trips.png" WidthRequest="20" HeightRequest="20" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="Trip Settings" FontFamily="OpenSansSemibold" FontSize="15" />
+                            <Label x:Name="TripSummaryLabel" Text="Auto-start, clubbing, saved places &amp; privacy zones" Style="{StaticResource MutedLabel}" FontSize="11.5" LineBreakMode="TailTruncation" />
                         </VerticalStackLayout>
+                        <Label Grid.Column="2" Text="›" FontSize="22" TextColor="{StaticResource TextMutedLight}" VerticalOptions="Center" />
                     </Grid>
-                    <Grid ColumnDefinitions="*,Auto">
-                        <VerticalStackLayout Spacing="2">
-                            <Label Text="Daily offline notification check" FontSize="13" />
-                            <Label Text="Alerts when any reminder is due soon or overdue." Style="{StaticResource MutedLabel}" FontSize="11" />
+                </Border>
+
+                <!-- Reminders & Security -->
+                <Border Style="{StaticResource Card}" Padding="14,12">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnAlertsSecurityTapped" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="12">
+                        <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 12" StrokeThickness="0" BackgroundColor="#26F59E0B">
+                            <Image Source="nav_reminders.png" WidthRequest="20" HeightRequest="20" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="Reminders &amp; Security" FontFamily="OpenSansSemibold" FontSize="15" />
+                            <Label x:Name="AlertsSummaryLabel" Text="Alert leads, daily notifications &amp; app lock" Style="{StaticResource MutedLabel}" FontSize="11.5" LineBreakMode="TailTruncation" />
                         </VerticalStackLayout>
-                        <Switch x:Name="NotificationsSwitch" Grid.Column="1" Toggled="OnNotificationsToggled" />
+                        <Label Grid.Column="2" Text="›" FontSize="22" TextColor="{StaticResource TextMutedLight}" VerticalOptions="Center" />
                     </Grid>
-                </VerticalStackLayout>
-            </Border>
+                </Border>
 
-            <!-- Security -->
-            <Label Text="Security" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,4,0,-4" TextColor="#38BDF8" />
-            <Border Style="{StaticResource Card}">
-                <Grid ColumnDefinitions="*,Auto">
-                    <VerticalStackLayout Spacing="2">
-                        <Label Text="App Lock (Fingerprint / PIN)" FontSize="13" />
-                        <Label Text="Uses your fingerprint sensor or device lock after 60s in background." Style="{StaticResource MutedLabel}" FontSize="11" />
-                    </VerticalStackLayout>
-                    <Switch x:Name="AppLockSwitch" Grid.Column="1" Toggled="OnAppLockToggled" />
-                </Grid>
-            </Border>
-
-            <!-- Backups -->
-            <Label Text="Backups &amp; restore" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,4,0,-4" TextColor="#10B981" />
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="Back up everything (including photos &amp; documents) or back up Trips, Refuels, Service, and other data separately." Style="{StaticResource MutedLabel}" FontSize="11.5" />
-                    <Grid ColumnDefinitions="*,Auto">
-                        <VerticalStackLayout Spacing="2">
-                            <Label Text="Auto-backup on changes" FontSize="13" FontFamily="OpenSansSemibold" />
-                            <Label x:Name="AutoBackupStatusLabel" Text="Saves rotating JSON snapshots in Documents/CarPulse/backups/." Style="{StaticResource MutedLabel}" FontSize="11" />
-                            <Label x:Name="CompleteBackupStatusLabel" Text="Complete backup (.zip): not created yet" Style="{StaticResource MutedLabel}" FontSize="11" />
+                <!-- Backup & Restore -->
+                <Border Style="{StaticResource Card}" Padding="14,12">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnBackupRestoreTapped" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="12">
+                        <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 12" StrokeThickness="0" BackgroundColor="#2610B981">
+                            <Image Source="nav_vault.png" WidthRequest="20" HeightRequest="20" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="Backup &amp; Restore" FontFamily="OpenSansSemibold" FontSize="15" />
+                            <Label x:Name="BackupSummaryLabel" Text="Complete (.zip), separate backups &amp; auto-backup" Style="{StaticResource MutedLabel}" FontSize="11.5" LineBreakMode="TailTruncation" />
                         </VerticalStackLayout>
-                        <Switch x:Name="AutoBackupSwitch" Grid.Column="1" Toggled="OnPreferenceToggled" />
+                        <Label Grid.Column="2" Text="›" FontSize="22" TextColor="{StaticResource TextMutedLight}" VerticalOptions="Center" />
                     </Grid>
-                    <Button Text="Complete Backup Now (.zip)" Clicked="OnCompleteBackupNowClicked" />
-                    <Button Text="Backup &amp; Restore Center" Style="{StaticResource SecondaryButton}" Clicked="OnOpenBackupCenterClicked" />
-                </VerticalStackLayout>
-            </Border>
+                </Border>
 
-            <!-- CSV Import & Export -->
-            <Label Text="CSV import &amp; export" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,4,0,-4" TextColor="#38BDF8" />
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="Spreadsheet files for viewing or migrating fuel and service logs." Style="{StaticResource MutedLabel}" FontSize="11.5" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                        <Button Text="Export Fuel CSV" Style="{StaticResource SecondaryButton}" Clicked="OnExportFuelCsvClicked" />
-                        <Button Grid.Column="1" Text="Export Service CSV" Style="{StaticResource SecondaryButton}" Clicked="OnExportExpenseCsvClicked" />
+                <!-- Exports & Reports -->
+                <Border Style="{StaticResource Card}" Padding="14,12">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnExportsReportsTapped" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="12">
+                        <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 12" StrokeThickness="0" BackgroundColor="#2638BDF8">
+                            <Image Source="nav_stats.png" WidthRequest="20" HeightRequest="20" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="Exports &amp; Reports" FontFamily="OpenSansSemibold" FontSize="15" />
+                            <Label Text="Fuel &amp; service CSV import/export, HTML / PDF report" Style="{StaticResource MutedLabel}" FontSize="11.5" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="2" Text="›" FontSize="22" TextColor="{StaticResource TextMutedLight}" VerticalOptions="Center" />
                     </Grid>
-                    <Button Text="Import CSV File" Style="{StaticResource SecondaryButton}" Clicked="OnImportCsvClicked" />
-                </VerticalStackLayout>
-            </Border>
-
-            <!-- Printable Report -->
-            <Label Text="Reports" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,4,0,-4" TextColor="#A78BFA" />
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="Shareable vehicle summary that you can open, print, or save as PDF." Style="{StaticResource MutedLabel}" FontSize="11.5" />
-                    <Button Text="Generate HTML / PDF Report" Clicked="OnExportReportClicked" />
-                </VerticalStackLayout>
-            </Border>
+                </Border>
+            </VerticalStackLayout>
 
             <!-- App Updates -->
-            <Label Text="App updates" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,4,0,-4" TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
+            <Label Text="App updates" FontSize="12" FontFamily="OpenSansSemibold" Margin="4,4,0,-4"
+                   TextColor="{AppThemeBinding Light={StaticResource PrimaryStrong}, Dark={StaticResource PrimaryDark}}" />
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="10">
                     <VerticalStackLayout Spacing="2">
-                        <Label x:Name="CurrentVersionLabel" Text="Current version" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Label x:Name="CurrentVersionLabel" Text="Current version" FontSize="13.5" FontFamily="OpenSansSemibold" />
                         <Label x:Name="LastCheckedLabel" Text="Last checked: —" Style="{StaticResource MutedLabel}" FontSize="11.5" />
                     </VerticalStackLayout>
-                    <Button x:Name="CheckUpdatesBtn" Text="Check for Updates" Style="{StaticResource SecondaryButton}" Clicked="OnCheckUpdatesClicked" />
-                    <Button Text="What's New / Changelog" Style="{StaticResource SecondaryButton}" Clicked="OnOpenChangelogClicked" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button x:Name="CheckUpdatesBtn" Text="Check for Updates" Style="{StaticResource SecondaryButton}" FontSize="12.5" Clicked="OnCheckUpdatesClicked" />
+                        <Button Grid.Column="1" Text="What's New" Style="{StaticResource SecondaryButton}" FontSize="12.5" Clicked="OnOpenChangelogClicked" />
+                    </Grid>
                 </VerticalStackLayout>
             </Border>
 
